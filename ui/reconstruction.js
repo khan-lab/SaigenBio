@@ -1,10 +1,13 @@
 "use strict";
 
-globalThis.SaigenReconstruction=Object.freeze({create({getFlow,escape:esc,shortDate}){
+function evidenceMarkup(items, artifacts, esc){return items.length?'<ul>'+items.map(e=>'<li><strong>'+esc(e.kind)+'</strong> · <button class="file-button" data-artifact="'+esc(e.artifactId)+'">'+esc(artifacts[e.artifactId]?.name||e.source)+'</button> · '+esc(e.location)+(e.note?.trim()?'<p>'+esc(e.note)+'</p>':'')+'</li>').join('')+'</ul>':'';}
+
+globalThis.SaigenReconstruction=Object.freeze({evidenceMarkup,create({getFlow,escape:esc,shortDate}){
  function render(n){
   const flow=getFlow(),proposals=flow.reconstructions||{},parts=[];
+  const evidence=items=>evidenceMarkup(items,flow.artifacts,esc);
   const controls=(pid,kind,id)=>'<button data-reconstruction="'+esc(pid)+'" data-decision="accept"'+(kind?' data-'+kind+'-id="'+esc(id)+'"':'')+'>Accept '+(kind==='connection'?'relationship':kind==='evidence'?'evidence':kind==='state'?'state':'remaining items')+'</button> <button data-reconstruction="'+esc(pid)+'" data-decision="reject"'+(kind?' data-'+kind+'-id="'+esc(id)+'"':'')+'>Reject '+(kind||'remaining items')+'</button>';
-  const evidence=items=>items.length?'<ul>'+items.map(e=>'<li><strong>'+esc(e.kind)+'</strong> · <button class="file-button" data-artifact="'+esc(e.artifactId)+'">'+esc(flow.artifacts[e.artifactId]?.name||e.source)+'</button> · '+esc(e.location)+(e.note?.trim()?'<p>'+esc(e.note)+'</p>':'')+'</li>').join('')+'</ul>':'';
+
   const reviewInfo=record=>{
    const parts=[record.reviewedBy?'Reviewed by '+esc(record.reviewedBy):'',record.reviewedAt?esc(shortDate(record.reviewedAt)):'',esc(record.reviewReason?.trim())].filter(Boolean);
    return parts.length?'<p class="action-meta">'+parts.join(' · ')+'</p>':'';
