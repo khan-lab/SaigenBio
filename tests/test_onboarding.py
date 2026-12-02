@@ -43,13 +43,13 @@ class OnboardingTests(unittest.TestCase):
                 return initialize(self.store, **kwargs)
 
     def test_interview_creates_multiple_agents_and_flexible_policy(self):
-        self.assertEqual(self.initialize(["Spatial study", "y", "y", "y", "y", "2", "", "n", "y"]), 0)
+        self.assertEqual(self.initialize(["Spatial study", "y", "y", "y", "y", "2", "", "n"]), 0)
         self.assertEqual(self.store.flow()["project"], "Spatial study")
         config = json.loads((self.root / "saigen-workspace.json").read_text())
         self.assertEqual(config["agents"], ["codex", "claude", "opencode", "antigravity"])
         self.assertEqual(config["permissionMode"], "flexible")
         self.assertEqual(config["uiDevelopment"], "ask")
-        self.assertTrue(any("Create this workspace?" in prompt for prompt in self.prompts))
+        self.assertIn("Start the viewer now?", self.prompts[-1])
         self.assertFalse(any("UI source" in prompt for prompt in self.prompts))
         self.assertNotIn("SaigenBio UI development:", self.output.getvalue())
         self.assertEqual(config["viewer"], f"http://127.0.0.1:{saved_port(self.store)}/")
@@ -62,21 +62,24 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(self.store.flow()["states"], [])
         self.assertEqual(self.store.flow()["actions"], [])
 
-    def test_cancel_or_eof_writes_nothing(self):
-        self.assertEqual(self.initialize(["", "n", "n", "n", "n", "", "n", "n"]), 0)
-        self.assertFalse(self.root.exists())
-        self.assertEqual(self.initialize([EOFError()]), 130)
-        self.assertFalse(self.root.exists())
+    def test_interrupt_or_eof_at_last_question_writes_nothing(self):
+        for interruption in (KeyboardInterrupt(), EOFError()):
+            with self.subTest(interruption=type(interruption).__name__), patch("saigen.server.serve") as serve:
+                self.assertEqual(self.initialize([interruption], name="Cancelled", agents=["codex"],
+                    port=suggested_port(), permission="ask"), 130)
+                self.assertIn("Start the viewer now?", self.prompts[-1])
+                self.assertIn("Cancelled. No files were changed.", self.output.getvalue())
+                self.assertFalse(self.root.exists())
+                serve.assert_not_called()
 
     def test_flags_skip_all_questions_and_start_only_when_requested(self):
         port = suggested_port()
         with patch("saigen.server.serve") as serve:
-            self.assertEqual(self.initialize(["y"], name="Flag project", agents=["codex"],
+            self.assertEqual(self.initialize(name="Flag project", agents=["codex"],
                 port=port, permission="flexible", ui_development="allow", start_viewer=True), 0)
             serve.assert_called_once_with(self.store, port)
-        self.assertEqual(len(self.prompts), 2)
+        self.assertEqual(len(self.prompts), 1)
         self.assertIn("Bring in an existing analysis?", self.prompts[0])
-        self.assertIn("Create this workspace?", self.prompts[1])
         config = json.loads((self.root / "saigen-workspace.json").read_text())
         self.assertEqual(config["uiDevelopment"], "allow")
         self.assertIn("SaigenBio UI development: allow", self.output.getvalue())
@@ -101,7 +104,7 @@ class OnboardingTests(unittest.TestCase):
         self.store = Store(self.root)
         port = suggested_port()
         with patch("saigen.server.serve") as serve:
-            self.initialize(["y"], name="Manual startup", agents=[], port=port,
+            self.initialize(name="Manual startup", agents=[], port=port,
                             start_viewer=False)
             serve.assert_not_called()
         command = viewer_command(self.store, port)
@@ -114,14 +117,14 @@ class OnboardingTests(unittest.TestCase):
         port = suggested_port()
         with patch("saigen.onboarding.Path.cwd", return_value=self.store.root), \
              patch("saigen.server.serve") as serve:
-            self.initialize(["y"], name="Local startup", agents=[], port=port,
+            self.initialize(name="Local startup", agents=[], port=port,
                             start_viewer=False)
             serve.assert_not_called()
         self.assertIn(f"saigen serve --project . --port {port}", self.output.getvalue())
         self.assertIn("Stay in this workspace", self.output.getvalue())
 
     def test_existing_project_retains_records_and_settings(self):
-        self.initialize(["", "n", "n", "n", "n", "", "n", "y"])
+        self.initialize(["", "n", "n", "n", "n", "", "n"])
         self.store.snapshot("Evidence", [], ident="input")
         before = (self.root / "saigen-workspace.json").read_bytes()
         port = saved_port(self.store)
@@ -142,7 +145,7 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual((self.root / "CLAUDE.md").read_text(), "My custom rules\n")
 
     def test_add_agent_retains_existing_settings_and_customizations(self):
-        self.initialize(["", "y", "n", "n", "n", "2", "", "n", "y"])
+        self.initialize(["", "y", "n", "n", "n", "2", "", "n"])
         config = json.loads((self.root / "saigen-workspace.json").read_text())
         # User-maintained configuration keys and CLI paths survive additive setup.
         config["custom"] = "keep me"
@@ -194,7 +197,7 @@ class OnboardingTests(unittest.TestCase):
 
     def test_serve_cli_reuses_saved_port_and_explicit_port_overrides(self):
         from saigen.__main__ import main
-        self.initialize(["", "n", "n", "n", "n", "", "n", "y"])
+        self.initialize(["", "n", "n", "n", "n", "", "n"])
         for extra, expected in (([], saved_port(self.store)), (["--port", "0"], 0)):
             with patch.object(sys, "argv", ["saigen", "serve", "--project", str(self.root)] + extra), \
                  patch("saigen.__main__.serve") as serve:
