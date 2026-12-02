@@ -107,6 +107,7 @@ def initialize(store, *, name=None, agents=None, port=None, permission=None,
     try:
         if interactive:
             print("Set up SaigenBio in " + str(store.root))
+            print("Press Ctrl+C at any prompt to cancel setup.")
             if name is None:
                 name = ask("Project name", store.root.name)
             if existing_project is None and yes_no("Bring in an existing analysis?", default=False):
@@ -164,9 +165,6 @@ def initialize(store, *, name=None, agents=None, port=None, permission=None,
                 if ui_development == "allow":
                     print("SaigenBio UI development: allow")
             print("Start viewer: " + ("yes" if start_viewer else "no"))
-            if not yes_no("Create this workspace?"):
-                print("Cancelled. No files were changed.")
-                return 0
     except (EOFError, KeyboardInterrupt):
         print("\nCancelled. No files were changed.")
         return 130

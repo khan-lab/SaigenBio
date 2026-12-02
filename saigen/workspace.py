@@ -80,7 +80,7 @@ def merge_instructions(existing, content, previous=None):
 
 
 def git_worktree_root(root):
-    # Setup can target a directory that will only be created after confirmation.
+    # The workspace directory may not exist yet when setup prepares its files.
     directory = next(path for path in (root, *root.parents) if path.is_dir())
     try:
         result = subprocess.run(
@@ -216,8 +216,7 @@ def write_files(root, files):
         dest = root / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         if name == ".gitignore":
-            # Re-read after the interview so unrelated edits made during
-            # confirmation are preserved as well.
+            # Re-read at write time to preserve edits made since preparation.
             extra = missing_ignore_rules(dest, content)
             if extra:
                 with dest.open("ab") as handle:
