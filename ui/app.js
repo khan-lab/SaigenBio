@@ -272,8 +272,11 @@ function syncSelection(){
    if(!groupScope||selectingNodes||selected)card.setAttribute("aria-pressed",String(selected));
    else card.removeAttribute("aria-pressed");
  });
- const message=selection.size?selection.size+(selection.size===1?" node selected":" nodes selected"):"Selection cleared";
- if($("#selection-status").textContent!==message)$("#selection-status").textContent=message;
+ const status=$("#selection-status");
+ if(selection.size || status.textContent){
+   const message=selection.size?selection.size+(selection.size===1?" node selected":" nodes selected"):"Selection cleared";
+   if(status.textContent!==message)status.textContent=message;
+ }
  positionSelection();
 }
 function renderWorkflowLabels(){
@@ -418,7 +421,7 @@ function render(){
  if(group)$("#group-view-title").textContent=group.title;
  $("#edit-tools").hidden=!!group;
  $("#report-toggle").hidden=!!group;
- $("#reconstruction-notice").hidden=!Object.values(flow.reconstructions||{}).some(p=>["draft","partial"].includes(p.status));
+ reconstructionReview.refresh(flow);
  $("#canvas-view-switch").hidden=!flow.analysisGroups?.length||reports.active;
  $("#canvas-filter-control").hidden=reports.active;
  $("#canvas-menu").hidden=reports.active;
@@ -1208,6 +1211,7 @@ document.addEventListener("keydown",e=>{
 });
 window.addEventListener("hashchange",route);
 window.addEventListener("resize",()=>{hidePopups();applyCamera();});
+const reconstructionReview=SaigenReconstructionReview.create({query:$,escape:esc,applyChange,openArtifact,toast});
 reports=SaigenReports.create({query:$,getFlow:()=>({...flow,states:activeStates()}),getToken:()=>token,request,render,hidePopups,
  clearSelection:()=>{cancelDrag();if(latestFocus){clearLatestRun(false);applyCamera();}selection.clear();selectingNodes=false;connecting=null;},toast});
 render();start();setInterval(poll,1000);

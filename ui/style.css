@@ -260,3 +260,15 @@ summary{cursor:pointer;padding:9px 0}.history-event{margin:8px 0;padding:0 12px;
 .state.latest-run-input{outline:2px dashed var(--green);outline-offset:2px}
 .latest-input-edge .edge-line{stroke:var(--green);stroke-width:2.5}
 @media(max-width:600px){#latest-run-controls{bottom:62px}}
+
+#reconstruction-notice{border:1px solid var(--line);box-shadow:var(--shadow)}
+#review-categories{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
+#review-categories button{font-weight:600;color:var(--green);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+#reconstruction-review{max-height:85dvh;overflow:auto}
+#review-content{padding:0 26px;overflow-wrap:anywhere}
+#review-item h3{margin:8px 0;font-size:17px}
+#review-item ul{padding-left:20px}
+#review-item li{margin:10px 0}
+#review-item li p{margin:3px 0}
+#review-error{color:#893f30}
+#review-next{margin-right:auto}

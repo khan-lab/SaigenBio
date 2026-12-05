@@ -27,3 +27,29 @@ assert.ok(html.includes('Comparison outcome · partial'));
 assert.ok(html.includes('data-open="old"'));
 assert.ok(html.includes('data-open="new"'));
 console.log('Reconstruction UI: item review, evidence additions, explicit verification approval, outcomes and escaping passed.');
+
+vm.runInContext(fs.readFileSync('ui/reconstruction-review.js','utf8'),context);
+const pending = context.SaigenReconstructionReview.pendingReview;
+flow.states = ['in','out'].map(id => ({id,title:id.toUpperCase(),reconstruction:{id:'p',review:'accepted'}}));
+flow.actions[0].from = ['in','other'];
+flow.states.push({id:'other',title:'Other input'});
+flow.reconstructions.extension = {id:'extension',status:'draft',states:[],actions:[],
+  evidenceUpdates:[{id:'more',targetType:'action',targetId:'edge',review:'draft',evidence}]};
+let queue = pending(flow);
+assert.equal(queue.summary,'All 2 nodes accepted');
+assert.equal(queue.items.state.length,0);
+assert.equal(queue.items.connection[0].title,'IN + Other input → OUT');
+assert.equal(queue.items.connection[0].blocked,false);
+assert.equal(queue.items.evidence.length,2);
+assert.equal(queue.items.evidence[1].proposal,'extension');
+assert.equal(queue.items.evidence[1].title,'IN + Other input → OUT');
+flow.states[0].reconstruction.review = 'draft';
+queue = pending(flow);
+assert.equal(queue.summary,'Reconstruction review');
+assert.equal(queue.items.state[0].id,'in');
+assert.equal(queue.items.connection[0].blocked,true);
+flow.states.shift(); // A rejected node is retained only in the proposal archive.
+assert.equal(pending(flow).summary,'Reconstruction review');
+flow.reconstructions.p.status = 'reviewed';
+flow.reconstructions.extension.status = 'accepted';
+assert.ok(Object.values(pending(flow).items).every(rows => !rows.length));

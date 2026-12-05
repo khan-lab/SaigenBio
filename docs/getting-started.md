@@ -249,6 +249,8 @@ Setup saves source locations without reading the analysis or executing historica
 
 The agent uses `saigen reconstruct propose --file proposal.json --revision REV` to publish evidence-linked draft cards. Inspect their details, source copies, classifications and unresolved gaps. Edit titles and notes in the normal editor.
 
+The canvas counts pending nodes, connections, and evidence updates separately. Choose a **Review** button to open the first item in that category. For a connection, inspect its endpoints and the cited source before choosing **Accept** or **Reject**. **Next item** leaves the current decision pending. The notice clears after every decision is recorded.
+
 Accept useful states independently of uncertain relationships. A relationship can be accepted once its endpoints are accepted. Rejecting a draft state also archives its pending relationships; accepted work stays intact. Review decisions retain the reviewer, time and any supplied reason. Choose **Archived** from **Filter** to inspect rejected work.
 
 The agent can record your decisions with `saigen reconstruct accept --id ID --state STATE --revision REV` or `--connection ACTION`. Omitting selectors reviews remaining draft items. Acceptance records a review decision, not proof that a historical command ran.
