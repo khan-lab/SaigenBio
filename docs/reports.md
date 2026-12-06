@@ -45,3 +45,18 @@ python3 scripts/check_report_templates.py --destination /path/to/new/external/ch
 ```
 
 This renders each template and independently re-renders its extracted source bundle using Quarto/Typst. It does not perform biological analysis.
+
+## Share an interactive HTML canvas
+
+From the initialized workspace, preview the contents and then write one file:
+
+```sh
+saigen export html --preview
+saigen export html --output analysis.html
+```
+
+Send the HTML file to your colleague. They can download it, open it directly in a browser, drag nodes, pan the background, zoom, open groups, and click results to inspect details. **Reset layout** or reopening the file restores the shared positions. All interactions take place offline.
+
+The default scope is the current canvas, excluding archived states. For a subset, use **Copy node IDs** on the canvas and pass one `--state ID` per result. The export marks inputs outside the selection. It embeds preserved SVG, PNG, JPEG, GIF, and WebP figures. CSV and TSV previews show up to five data rows and six columns. Other output files are listed by name. Add `--include-notes` to include state notes and explanation summaries or `--include-scripts` to include recorded script text. Use the same flags for preview and export. To pin the previewed revision, pass its number with `--revision N`. Choose a new output filename for each snapshot.
+
+In a configured agent workspace, use `$saigen-share` in Codex or `/saigen-share` in Claude Code or OpenCode, or ask the agent to share the canvas as offline HTML. Refresh workspace instructions after upgrading to install the shortcut. The existing `saigen export FILE.json` command exports recorder JSON.

@@ -97,7 +97,14 @@ def main():
     p=command("remove-plan", help="Remove an unused standalone plan");p.add_argument("state");p.add_argument("--revision",required=True,type=int)
     p=command("serve");p.add_argument("--port",type=int,default=None,help="Override the saved viewer port; 0 chooses a free port")
     for name in ("flow","history","recover"):command(name)
-    p=command("export");p.add_argument("destination")
+    p=command("export",help="Export recorder JSON or an interactive offline HTML canvas")
+    p.add_argument("destination",help="JSON destination, or html with --output or --preview")
+    p.add_argument("--output",help="New HTML file to write")
+    p.add_argument("--preview",action="store_true",help="List the contents of the HTML share without writing it")
+    p.add_argument("--state",action="append",help="Include this state ID (repeatable); default: current canvas")
+    p.add_argument("--include-notes",action="store_true",help="Include recorded notes and explanation summaries")
+    p.add_argument("--include-scripts",action="store_true",help="Include preserved analysis scripts as text")
+    p.add_argument("--revision",type=int,help="Require the reviewed project revision")
     p=command("start")
     p.add_argument("--from",dest="parent",help="Unique state title or ID; omit for an empty project")
     p.add_argument("--record-output",action="store_true",help="Opt in to an unredacted output transcript")
@@ -194,7 +201,14 @@ def main():
         elif args.command=="flow":result=store.flow()
         elif args.command=="history":result=store.events()
         elif args.command=="recover":store.recover();result=store.flow()
-        elif args.command=="export":result={"export":str(store.export(args.destination))}
+        elif args.command=="export":
+            if args.output or args.preview or args.state or args.include_notes or args.include_scripts or args.revision is not None:
+                from .html_share import export_html
+                if args.destination != "html" or not (args.output or args.preview):
+                    raise RecordError("Use saigen export html with --preview or --output FILE")
+                result=export_html(store, args)
+            else:
+                result={"export":str(store.export(args.destination))}
         elif args.command=="start":
             from .shell_session import start
             return start(store,args.parent,args.actor or "Human",args.record_output)

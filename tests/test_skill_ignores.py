@@ -80,7 +80,9 @@ class SkillIgnoreTests(unittest.TestCase):
         self.assertEqual(ignore.read_text().splitlines(), RULES[1:] + [
             "/" + WORKFLOW_DISCOVERY_PATHS["claude"],
             "/" + ORGANIZATION_PATHS["claude"], "/" + PIPELINE_PATHS["claude"], "/" + RECONSTRUCTION_PATHS["claude"],
+            "/.claude/commands/saigen-share.md",
             "/" + WORKFLOW_DISCOVERY_PATHS["opencode"],
             "/" + ORGANIZATION_PATHS["opencode"], "/" + PIPELINE_PATHS["opencode"], "/" + RECONSTRUCTION_PATHS["opencode"],
+            "/.opencode/commands/saigen-share.md",
         ])
         self.git("check-ignore", "-q", ".opencode/skills/saigen-record/SKILL.md")

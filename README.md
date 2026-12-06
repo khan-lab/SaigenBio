@@ -55,7 +55,7 @@ For a guided scientific example, follow the [E. coli tutorial](docs/tutorials/ec
 | Record commands, import files, or capture a shell session | [Recording reference](docs/recording.md) |
 | Reconstruct, review and verify existing work | [Existing analysis setup](docs/getting-started.md#bring-in-an-existing-analysis) and [verification](docs/verification.md) |
 | Understand results, rationale, participants and chronology | [Result and decision history](docs/result-history.md) |
-| Export selected results | [PDF reports](docs/reports.md) |
+| Export selected results | [PDF reports](docs/reports.md) or an [interactive offline HTML canvas](docs/reports.md#share-an-interactive-html-canvas) |
 | Understand provenance and storage | [Architecture](docs/architecture.md) |
 | Develop or contribute | [Contributing](CONTRIBUTING.md) |
 
