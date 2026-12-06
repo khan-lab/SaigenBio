@@ -202,7 +202,9 @@ def read(store, ident):
     original = state.get('plan')
     for event in events:
         payload = event['payload']
-        relevant = (payload.get('state', {}).get('id') == ident or payload.get('action', {}).get('to') == ident
+        event_state = payload.get('state')
+        state_id = event_state.get('id') if isinstance(event_state, dict) else event_state
+        relevant = (state_id == ident or payload.get('action', {}).get('to') == ident
                     or any(ident in op.get('stateIds', []) for op in payload.get('operations', [])
                            if op.get('op') in {'archive_states', 'restore_archived_states'})
                     or any(op.get('id') in aids | {ident} for op in payload.get('operations', []))
@@ -216,8 +218,8 @@ def read(store, ident):
         if relevant:
             timeline.append({'revision': event['revision'], 'at': event['at'], 'actor': event['actor'],
                              'kind': event['kind'], 'payload': payload})
-            if event['kind'] == 'plan.proposed' and payload.get('state', {}).get('id') == ident:
-                original = payload['state']  # Earliest recorded expectation, before later edits.
+            if event['kind'] == 'plan.proposed' and isinstance(event_state, dict) and state_id == ident:
+                original = event_state  # Recorded expectation, before later edits.
     participants = []
     def participant(name, role, context, at=None, explanation_id=None):
         if name:
@@ -246,7 +248,8 @@ def read(store, ident):
             participant(person['name'], person['role'].capitalize(), context, entry.get('historicalAt'), entry['id'])
     annotation = {'recordedBy': state.get('writtenBy'), 'recordedAt': state.get('createdAt')}
     for event in timeline:
-        if event['payload'].get('state', {}).get('id') == ident and event['kind'] in {'run.started', 'snapshot.imported'}:
+        event_state = event['payload'].get('state')
+        if event['kind'] in {'run.started', 'snapshot.imported'} and isinstance(event_state, dict) and event_state.get('id') == ident:
             annotation = {'recordedBy': event['actor'], 'recordedAt': event['at']}
         for operation in event['payload'].get('operations', []):
             if operation.get('id') == ident and 'note' in operation.get('changes', {}):
