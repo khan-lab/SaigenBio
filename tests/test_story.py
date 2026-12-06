@@ -106,6 +106,32 @@ class StoryTests(unittest.TestCase):
         self.assertEqual(story['annotationAttribution']['recordedBy'], 'Scientist')
         self.assertEqual(story['state']['lastEditedBy'], 'Layout editor')
 
+    def test_story_api_reads_string_state_references_alongside_state_records(self):
+        original = read(self.store, 'plan')
+        self.store.update('plan.proposed', 'Reference recorder', lambda flow: ({'state': 'plan'}, None))
+        self.store.update('run.started', 'Reference recorder', lambda flow: ({'state': 'plan'}, None))
+        events = self.store.events()
+        revision = self.store.flow()['revision']
+        server = Server(('127.0.0.1', 0), self.store)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (server.shutdown(), server.server_close(), thread.join()))
+
+        def story(state_id):
+            with urllib.request.urlopen(f'http://127.0.0.1:{server.server_port}/api/story/{state_id}') as response:
+                self.assertEqual(response.status, 200)
+                return json.load(response)
+
+        plan = story('plan')
+        self.assertEqual([e['revision'] for e in plan['timeline']],
+                         [e['revision'] for e in original['timeline']] + [revision - 1, revision])
+        self.assertEqual(plan['timeline'][-1]['payload']['state'], 'plan')
+        self.assertEqual(plan['originalPlan'], original['originalPlan'])
+        self.assertEqual(plan['annotationAttribution'], original['annotationAttribution'])
+        self.assertEqual([e['kind'] for e in story('input')['timeline']], ['snapshot.imported'])
+        self.assertEqual(self.store.events(), events)
+        self.assertEqual(self.store.flow()['revision'], revision)
+
     def test_workflow_attempt_events_are_linked_to_the_correct_state(self):
         # Mimic stored adapter records to exercise the read model without an engine.
         def observed(flow):
