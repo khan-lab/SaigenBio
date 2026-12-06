@@ -24,6 +24,29 @@ Canvas details show the question under **Background & purpose**, and findings, i
 
 Publish retries and changed plans separately. Add kind replacement, earlier `states`, `replacementStateId`, and a summary explaining why. This does not alter status or cancel work; use the dedicated workflow cancellation command when needed. Archived work remains readable through story. Next steps have their own details; do not infer replacement relationships from layout.
 
+## Explain a recorded procedure visually
+
+Start with the part the researcher is trying to picture. For example, if they ask “What does 54.6% count?”, show how **one window** contributes to that percentage before showing a whole cohort. Read the scoring code for the units, comparison rule, tie handling, and order of averaging. A preserved summary alone may leave some of those details unknown.
+
+Here is a schematic for a method that ranks a marked interval against nearby intervals and compares it with the same position in another sample. The scores below are illustrative:
+
+```text
+1. Score one marked interval
+   Its score [6]     Nearby scores  2  5  8
+                                    ↑  ↑
+   [6] exceeds 2 of 3 nearby scores → this window contributes 2/3.
+
+2. Keep the position fixed for the comparison
+                         same position
+                              ↓
+   Original sample    · · · [6] · · ·   compare with its own neighbors
+   Another sample     · · · [3] · · ·   compare with its own neighbors
+```
+
+Then show how the recorded analysis combined the window scores. Label the number of contributing windows, the size of the comparison pool, and the number of repeated assignments separately when relevant. Explain which units moved together if the method randomized groups. Give the observed value and its comparison in the same units. A rank percentage answers how often one score exceeds another. A question about **by how much** calls for the underlying score differences. Say which quantity was actually calculated.
+
+One sketch is often enough. For a longer procedure, use a short sequence of panels with one change per panel. Label illustrative values and identify the recorded output behind any real numbers. A request for an ASCII explanation can be answered in chat. If the researcher asks for a saved figure, label it as a method illustration and link it to the result it explains. A newly requested statistical test is a separate analysis.
+
 ## Cite research on a result
 
 Read `saigen story STATE_ID` and reuse an existing cited explanation if it already answers the question. For a new statement, use the relevant state ID and its current story revision with `saigen explain --file explanation.json --revision REV`. For example, a researcher asking how DESeq2 handles dispersion could receive this explanation on their differential-expression result:
