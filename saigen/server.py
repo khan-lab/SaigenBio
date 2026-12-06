@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import secrets
-import sysconfig
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -11,9 +10,8 @@ from .records import RecordError, Conflict
 from .reports import Reports
 from .workflows.service import WorkflowService
 from .views import CanvasView
+from .ui_assets import UI
 
-UI=Path(__file__).resolve().parent.parent/"ui"
-if not (UI/"index.html").exists():UI=Path(sysconfig.get_path("data"))/"share"/"saigenbio"/"ui"
 class Server(ThreadingHTTPServer):
     daemon_threads=True
     def __init__(self, address, store):

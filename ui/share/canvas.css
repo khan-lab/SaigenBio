@@ -1,0 +1,21 @@
+:root{font:15px/1.5 "Inter",system-ui,sans-serif;color:#263d35;background:#f7f7f2}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column}
+header{padding:12px clamp(16px,3vw,42px);background:#fff;border-bottom:1px solid #d0dacf;display:flex;align-items:center;gap:20px}
+header strong{font:600 24px Georgia,serif}header div{border-left:1px solid #c6d2c5;padding-left:20px;min-width:0}
+h1{font-size:16px;margin:0;overflow-wrap:anywhere}small{color:#53675c}
+button{font:inherit;color:inherit;background:#fff;border:1px solid #b8cabb;border-radius:7px;padding:6px 12px;cursor:pointer}
+button:focus-visible{outline:3px solid #48745c;outline-offset:2px}
+main{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(#d7dfd3 1px,transparent 1px);background-size:24px 24px}
+#scene{position:absolute;transform-origin:0 0}#edges{position:absolute;width:1px;height:1px;overflow:visible;pointer-events:none}
+.card{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;text-align:left;overflow:hidden;user-select:none;overflow-wrap:anywhere;box-shadow:0 2px 6px #2038290c}
+.card strong{line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.card img{min-height:0;max-height:66px;max-width:100%;object-fit:contain;pointer-events:none}
+.card small{font-size:12px}.group{background:#ecf2e9;box-shadow:3px -3px 0 #c6d7c2}.planned,.running{border-style:dashed}
+nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px clamp(12px,2vw,28px);border-top:1px solid #d0dacf;background:#fff}#scope{margin-right:auto}
+#empty{text-align:center;margin:3rem}
+dialog{color:inherit;width:min(850px,95vw);max-height:88dvh;overflow:auto;border:1px solid #bccdbf;border-radius:10px;padding:0 24px 20px}
+dialog::backdrop{background:#22382f55}.detail-head{position:sticky;top:0;display:flex;align-items:center;gap:12px;justify-content:space-between;background:white;padding:12px 0;border-bottom:1px solid #d2ded0}
+h2{font-size:20px;margin:0}h3{margin:1.4rem 0 .3rem;font-size:16px}
+#content{overflow-wrap:anywhere}#content img{max-width:100%;height:auto}#content pre{white-space:pre-wrap;background:#f2f5ef;padding:12px}
+#content table{border-collapse:collapse;font-size:13px}#content td,#content th{text-align:left;padding:5px 9px;border-bottom:1px solid #d6ded2}.table{overflow:auto}
+[hidden]{display:none!important}

@@ -47,6 +47,14 @@ def shortcut_files(agents, skill_folders):
                 f"Read the Find a published workflow section of `{skill}`. "
                 "Use any supplied Canvas state IDs and the researcher's goal to guide discovery.",
             ),
+            "saigen-share": (
+                "Share a frozen SaigenBio canvas as an interactive offline HTML file.",
+                "Use the configured workspace CLI. Resolve the requested scope (whole current canvas or "
+                "repeated --state IDs). Run saigen export html --preview with that scope. Include "
+                "--include-notes or --include-scripts only when requested. Show the researcher the revision, "
+                "selected results, figures, tables, optional material and omissions. Write the agreed selection "
+                "with the same options and --revision REV --output FILE. Give them the local .html file to share.",
+            ),
             "saigen-organize": (
                 "Discuss and save analysis groups for the SaigenBio Canvas.",
                 f"Read the Organize analysis groups section of `{skill}`. "
