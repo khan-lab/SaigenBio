@@ -1,0 +1,22 @@
+.output-gallery{min-width:0;margin:0 0 1.2rem}
+.gallery-heading,.gallery-tools,.gallery-caption,.gallery-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gallery-heading{padding:8px 0}.gallery-heading strong{margin-right:auto;overflow-wrap:anywhere}.gallery-heading small,.gallery-caption small{color:#52685c}
+.gallery-heading button,.gallery-tools button,.gallery-nav button{border:1px solid #bacbbf;background:white;border-radius:6px;padding:6px 10px;cursor:pointer;color:#264535;font:inherit}
+.gallery-nav button:disabled,.gallery-tools button:disabled{opacity:.45;cursor:default}
+.gallery-stage{padding:12px;border:1px solid #d6dfd7;border-radius:8px;background:white}
+.gallery-stage img,#content .gallery-stage img{display:block;max-width:100%;max-height:48vh;width:auto;height:auto;margin:auto}
+.gallery-caption{justify-content:space-between;font-size:12px;margin:5px 0}
+.gallery-nav{flex-wrap:nowrap;margin-top:12px;gap:5px}
+.gallery-strip{display:flex;gap:7px;overflow-x:auto;min-width:0;padding:4px}
+.gallery-strip button{width:120px;min-width:95px;max-width:35vw;flex:none;overflow:hidden;text-align:left}
+.gallery-strip button[aria-pressed=true]{border-color:#3b6b50;box-shadow:inset 0 0 0 1px #3b6b50;background:#f1f6ef}
+.gallery-strip span{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:12px}
+.gallery-mini{height:34px;overflow:hidden;pointer-events:none;margin-bottom:3px}
+.gallery-mini img,#content .gallery-mini img{width:100%;height:100%;object-fit:contain}
+.gallery-table{overflow:auto}.gallery-table table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}
+.gallery-table td,.gallery-table th{padding:5px 8px;text-align:left;white-space:nowrap;border-bottom:1px solid #d5dfd6}
+.gallery-mini .gallery-table{overflow:hidden}.gallery-mini table,.gallery-mini td,.gallery-mini th,#content .gallery-mini table,#content .gallery-mini td,#content .gallery-mini th{font-size:6px;padding:0 2px}
+dialog.gallery-dialog{width:min(1100px,96vw);max-width:96vw;max-height:94dvh;overflow:auto;padding:12px 16px;border:1px solid #b8c8bc;border-radius:10px;background:white;color:#263d35}
+.gallery-dialog .gallery-tools{margin-bottom:8px}.gallery-viewport{height:68dvh;overflow:auto;overscroll-behavior:contain;background:#f6f7f4}
+.gallery-viewport img{display:block;max-width:none;height:auto;margin:0 auto;user-select:none}
+.gallery-viewport .gallery-table{min-height:100%}

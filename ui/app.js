@@ -593,8 +593,18 @@ function planMarkup(p){
    (parents.length?'<h3>Planned inputs</h3><p>'+parents.map(id=>'<button class="source-link" data-open="'+esc(id)+'">'+esc(getState(id)?.title||id)+'</button>').join(" + ")+'</p>':"")+
    (p.expectedFiles?.length?'<h3>Expected files</h3><ul class="files">'+p.expectedFiles.map(f=>'<li>'+esc(f)+'</li>').join("")+'</ul>':"");
 }
+function galleryItem(a){
+ if(!a||a.storage!=="preserved")return null;
+ const served=a.size<=10*1024*1024, url=artifactURL(a.id);
+ const base={id:a.id,name:a.name,checksum:a.sha256};
+ if(a.tablePreview)return {...base,table:a.tablePreview,download:served?url:null};
+ if(served&&/^image\/(svg\+xml|png|jpeg|webp|gif)$/.test(a.mime))return {...base,image:url};
+ return null;
+}
 async function openArtifact(id){
  const a=flow.artifacts[id];if(!a)return;
+ const item=galleryItem(a);
+ if(item?.image){SaigenOutputGallery.enlarge(item);return;}
  const requestId=++artifactRequest,el=$("#artifact-dialog");
  $("#artifact-title").textContent=a.name;
  $("#artifact-body").textContent="Loading…";el.showModal();
@@ -624,8 +634,8 @@ const detailController = SaigenDetailController.create({
  changeArchive,
  getHash: () => location.hash, goBack: () => { location.hash = ""; },
  backLabel: () => groupScope ? "Back to group" : "Back to flow",
- request, accept, toast, editor: explanationEditor, firstPlot, firstTable,
- imagePreview, tableMarkup, displayText, displayCommand, displayRecord,
+ request, accept, toast, editor: explanationEditor, galleryItem,
+ displayText, displayCommand, displayRecord,
  shortDate, fileRows, workflows, planMarkup, terminalMarkup, bindOriginalCommands,
  openStateEditor, openState, openArtifact, bookmarkButton, toggleBookmark,
  groupPath: id => SaigenAnalysisGroups.path(flow.analysisGroups??[],id),

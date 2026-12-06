@@ -16,50 +16,72 @@
     parent.append(el);
     return el;
   }
-  function drawArtifact(id, body) {
-    const a = data.artifacts[id];
-    element("h3", a.name, body);
-    if (a.image) {
-      const img = element("img", null, body);
-      img.src = a.image;
-      img.alt = a.name;
-    } else if (a.table) {
-      element("small", "Table preview", body);
-      const table = element("table", null, element("div", null, body));
-      table.parentElement.className = "table";
-      for (const [index, cells] of [a.table.columns, ...a.table.rows].entries()) {
-        const row = table.insertRow();
-        for (const value of cells) element(index ? "td" : "th", value, row);
-      }
-    } else if (a.script !== undefined) {
-      element("pre", a.script, body);
-    } else {
-      element("small", a.available, body);
-    }
-  }
+  const selectedOutput = new Map();
   function details(n) {
     const body = byId("content");
     body.replaceChildren();
     byId("detail-title").textContent = n.title;
     element("small", [n.status, n.archived && "Archived", n.origin, n.review, n.finishedAt || n.createdAt].filter(Boolean).join(" · "), body);
-    if (n.expectedSummary) {
-      element("h3", "Expected result", body);
-      element("p", n.expectedSummary, body);
+    function section(title) {
+      const block = element("section", null, body);
+      element("h3", title, block);
+      return block;
     }
-    if (n.note) element("p", n.note, body);
-    for (const entry of n.statements || []) {
-      element("h3", [entry.kind, entry.evidenceKind].filter(Boolean).join(" · "), body);
-      element("p", entry.summary, body);
+    const statements = n.statements || [];
+    function showStatements(block, entries) {
+      for (const entry of entries) {
+        element("strong", [entry.kind, entry.evidenceKind].filter(Boolean).join(" · "), block);
+        element("p", entry.summary, block);
+      }
     }
-    const artifacts = new Set([...(n.artifactIds || []), ...(n.scripts || [])]);
-    for (const a of data.actions.filter(a => a.to === n.id)) {
-      element("h3", a.label || "Inputs", body);
-      const names = a.from.map(id => states.get(id).title);
-      if (a.omitted) names.push(a.omitted + " input(s) outside this snapshot");
-      if (names.length) element("p", names.join(" + "), body);
-      for (const id of a.scripts || []) artifacts.add(id);
+    const outputs = (n.artifactIds || []).map(id => ({id, ...data.artifacts[id], embedded:true}));
+    const previews = outputs.filter(a => a.image || a.table);
+    const findings = statements.filter(e => ["finding","interpretation","limitation"].includes(e.kind));
+    if (outputs.length || findings.length || n.expectedSummary) {
+      const results = section("Results & outputs");
+      if (previews.length) SaigenOutputGallery.mount(element("div",null,results),previews,{
+        selected:selectedOutput.get(n.id), onSelect:id => selectedOutput.set(n.id,id)
+      });
+      if (n.expectedSummary) {
+        element("strong","Expected result",results);
+        element("p",n.expectedSummary,results);
+      }
+      showStatements(results,findings);
+      if (outputs.length) {
+        const files = element("details",null,results);
+        element("summary","All output files (" + outputs.length + ")",files);
+        const list = element("ul",null,files);
+        for (const item of outputs) element("li",[item.name,item.available].filter(Boolean).join(" · "),list);
+      }
     }
-    for (const id of artifacts) drawArtifact(id, body);
+    const questions = statements.filter(e => e.kind === "question");
+    if (n.note || questions.length) {
+      const background = section("Background & purpose");
+      if (n.note) element("p",n.note,background);
+      showStatements(background,questions);
+    }
+    const incoming = data.actions.filter(a => a.to === n.id);
+    if (incoming.some(a => a.from.length || a.omitted)) {
+      const inputs = section("Inputs");
+      for (const a of incoming) {
+        const names = a.from.map(id => states.get(id).title);
+        if (a.omitted) names.push(a.omitted + " input(s) outside this snapshot");
+        if (names.length) element("p", names.join(" + "), inputs);
+      }
+    }
+    const scripts = new Set([...(n.scripts || []), ...incoming.flatMap(a => a.scripts || [])]);
+    if (scripts.size || incoming.some(a => a.label)) {
+      const method = section("Method");
+      for (const a of incoming) if (a.label) element("p",a.label,method);
+      for (const id of scripts) {
+        const file = data.artifacts[id];
+        const fold = element("details",null,method);
+        element("summary",file.name,fold);
+        element("pre",file.script ?? file.available,fold);
+      }
+    }
+    const decisions = statements.filter(e => ["decision","replacement"].includes(e.kind));
+    if (decisions.length) showStatements(section("Decisions & history"),decisions);
     byId("detail").showModal();
   }
   function applyCamera() {

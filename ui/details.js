@@ -36,12 +36,12 @@ globalThis.SaigenDetails=Object.freeze({create({getFlow,escape:esc,fileRows,disp
    const description=c?'':summary(explanation?.summary)+(a.environment?.declaredToolVersions?.length?'<p>Declared tools: '+a.environment.declaredToolVersions.map(esc).join(' · ')+'</p>':'');
    const command=a.command?.trim()||a.argv?.length?'<h3>'+(a.origin==='reconstructed'?'Reported command':a.status==='planned'?'Proposed command':'Recorded command')+'</h3><pre>'+esc(displayCommand(a))+'</pre>':'';
    const scripts=files(unique((a.code?.scriptArtifacts||[]).map(id=>flow.artifacts[id])));
+   const excerpts=(explanation?.excerpts||[]).map(e=>'<div class="script-excerpt"><h3>'+esc(flow.artifacts[e.artifactId]?.name||'Script')+' · Lines '+esc(e.start)+'–'+esc(e.end)+'</h3><pre>'+esc(e.text)+'</pre><p class="action-meta">Excerpt selected by '+esc(explanation.recordedBy)+'</p><button class="file-button" data-artifact="'+esc(e.artifactId)+'">Open full preserved script →</button></div>').join('');
    const commandDetails=command+
-    (explanation?.excerpts||[]).map(e=>'<div class="script-excerpt"><h3>'+esc(flow.artifacts[e.artifactId]?.name||'Script')+' · Lines '+esc(e.start)+'–'+esc(e.end)+'</h3><pre>'+esc(e.text)+'</pre><p class="action-meta">Excerpt selected by '+esc(explanation.recordedBy)+'</p><button class="file-button" data-artifact="'+esc(e.artifactId)+'">Open full preserved script →</button></div>').join('')+
     (scripts?'<h3>Preserved scripts</h3>'+scripts:'')+
     (explanation?.summary?.trim()&&explanation.recordedBy?'<p class="action-meta">Explanation recorded by '+esc(explanation.recordedBy)+'</p>':'');
-   if(description||commandDetails){
-    method+=(actions.length>1?'<h3>'+esc(a.label||a.id)+'</h3>':'')+description;
+   if(description||excerpts||commandDetails){
+    method+=(actions.length>1?'<h3>'+esc(a.label||a.id)+'</h3>':'')+description+excerpts;
     if(commandDetails)method+='<details class="command-details"><summary>'+(command||scripts||explanation?.excerpts?.length?'Command and script':'Explanation attribution')+'</summary>'+commandDetails+'</details>';
    }
   }
@@ -50,6 +50,7 @@ globalThis.SaigenDetails=Object.freeze({create({getFlow,escape:esc,fileRows,disp
   let outputBody=planned||(n.status==='imported'&&!n.reconstruction)?'':files(outputs);
   if(n.origin==='terminal'&&outputs.length)outputBody=contextNote('Files preserved at a terminal checkpoint; production by a particular command is not established.')+files(outputs);
   if(outputBody&&n.reconstruction)outputBody='<h3>Preserved files</h3>'+outputBody;
+  if(outputBody)outputBody='<details class="output-files"><summary>All output files ('+outputs.length+')</summary>'+outputBody+'</details>';
   const refs=unique([...own,...inputIds.map(id=>flow.artifacts[id])].filter(a=>a?.storage==='reference'));
   let history='';
   if(refs.length||n.references?.length)history+='<details><summary>Additional references</summary>'+files(refs)+(n.references||[]).map(v=>'<p>'+esc(displayText(v))+'</p>').join('')+'</details>';

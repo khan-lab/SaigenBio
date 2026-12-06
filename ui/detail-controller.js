@@ -15,10 +15,7 @@ globalThis.SaigenDetailController = Object.freeze({
     accept,
     toast,
     editor,
-    firstPlot,
-    firstTable,
-    imagePreview,
-    tableMarkup,
+    galleryItem,
     displayText,
     displayCommand,
     displayRecord,
@@ -40,6 +37,7 @@ globalThis.SaigenDetailController = Object.freeze({
   }) {
     const storyCache = new Map();
     const storyPending = new Set();
+    const selectedOutput = new Map();
     function loadStory(id) {
       const flow = getFlow();
       const key = id + ":" + flow.revision;
@@ -85,19 +83,11 @@ globalThis.SaigenDetailController = Object.freeze({
       loadStory(n.id);
       const incoming =
           story?.actions || flow.actions.filter((a) => a.to === n.id),
-        plot = firstPlot(n),
         pending = n.status === "running";
+      const previews = (n.artifactIds || []).map(id => galleryItem(flow.artifacts[id])).filter(Boolean);
+      const previousFocus = activeElement?.()?.dataset.galleryFocus;
       let visual = "";
-      if (plot)
-        visual =
-          '<figure class="figure"><div class="figure-title">' +
-          esc(plot.name) +
-          "</div>" +
-          imagePreview(n, "detail-image") +
-          "<figcaption>Preserved output · SHA-256 " +
-          esc(plot.sha256.slice(0, 16)) +
-          "…</figcaption></figure>";
-      else if (firstTable(n)) visual = tableMarkup(n);
+      if (previews.length) visual = '<div data-output-gallery></div>';
       else if (pending)
         visual =
           '<div class="run-display"><div class="preview-label">' +
@@ -183,6 +173,18 @@ globalThis.SaigenDetailController = Object.freeze({
         '<p class="origin-note">' +
         esc(origin) +
         "</p>";
+      const gallery = $("#detail-content").querySelector("[data-output-gallery]");
+      if (gallery) {
+        const currentGallery = () => getHash() === "#state/" + encodeURIComponent(n.id)
+          && $("#detail-content").querySelector("[data-output-gallery]");
+        SaigenOutputGallery.mount(gallery, previews, {
+          selected: selectedOutput.get(n.id),
+          onSelect: id => selectedOutput.set(n.id, id),
+          restoreFocus: () => currentGallery()?.querySelector?.('[data-gallery-focus="enlarge"]'),
+        });
+        if (previousFocus) Array.from(gallery.querySelectorAll("[data-gallery-focus]"))
+          .find(el => el.dataset.galleryFocus === previousFocus)?.focus({preventScroll:true});
+      }
       $("#detail-content").querySelectorAll("[data-focus-group]").forEach(button => {
         button.onclick = () => showGroupMembers(button.dataset.focusGroup);
       });
