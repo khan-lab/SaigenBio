@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 from saigen.store import Store
+from saigen.story import append
+from saigen.html_share import snapshot
 from saigen.analysis_groups import replace
 
 
@@ -55,6 +57,16 @@ class HtmlShareTests(unittest.TestCase):
         self.assertEqual(self.store.flow()["revision"],self.revision)
         self.cli("html","--output",dest,ok=False)
         self.assertEqual(dest.read_text(),page)
+
+    def test_references_travel_only_with_included_explanations(self):
+        ref = {'type': 'web', 'id': 'https://example.org/paper', 'location': 'Prior study, Figure 2'}
+        append(self.store, {'kind': 'interpretation', 'states': ['a'], 'summary': 'Prior research',
+                            'evidence': [ref]}, self.revision)
+        flow = self.store.flow()
+        state = snapshot(self.store, flow, ['a'], True, False)['states'][0]
+        self.assertEqual(state['statements'][0]['references'], [ref])
+        self.assertNotIn(ref['id'], json.dumps(snapshot(self.store, flow, ['b'], True, False)))
+        self.assertNotIn(ref['id'], json.dumps(snapshot(self.store, flow, ['a'], False, False)))
 
     def test_missing_or_reference_files_are_marked_without_exporting_their_paths(self):
         reference = self.root / "private.txt"

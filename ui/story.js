@@ -21,8 +21,14 @@ globalThis.SaigenStory=Object.freeze({create({escape:esc,shortDate}){
    if(e.alternatives.length)body+=item('Alternatives considered','<ul>'+e.alternatives.map(a=>'<li>'+esc(a.option)+(a.reason?.trim()?' — '+esc(a.reason):'')+'</li>').join('')+'</ul>',4);
    body+=item('Basis for agreement',paragraph(e.agreementBasis),4);
   }
-  supporting+=evidence(e.evidence||[]);
-  if(supporting)body+='<details class="story-evidence"><summary>'+(e.evidence?.length?'Attribution &amp; evidence · '+e.evidence.length:'Attribution')+'</summary>'+supporting+'</details>';
+  const refs=e.evidence||[], local=refs.filter(r=>r.type!=='web');
+  const citations=refs.filter(r=>r.type==='web').map(r=>{
+   const label=esc(r.location);
+   return '<li>'+(/^https?:\/\//i.test(r.id)?'<a href="'+esc(r.id)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>':label)+'</li>';
+  });
+  if(citations.length)body+=item('References','<ul>'+citations.join('')+'</ul>',4);
+  supporting+=evidence(local);
+  if(supporting)body+='<details class="story-evidence"><summary>'+(local.length?'Attribution &amp; evidence · '+local.length:'Attribution')+'</summary>'+supporting+'</details>';
   body+='</article>';
   return e.supersededBy?'<details class="story-previous"><summary>Earlier statement (corrected)</summary>'+body+'<a href="#explanation-'+esc(e.supersededBy)+'" data-entry-link="'+esc(e.supersededBy)+'">View correction</a></details>':body;
  }

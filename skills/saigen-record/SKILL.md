@@ -1,9 +1,15 @@
 ---
 name: saigen-record
-description: Record, reconstruct, or organize biological analysis in SaigenBio. Use for analysis plans, recorded execution, historical reconstruction, and grouping results on the Canvas.
+description: Record, reconstruct, or organize biological analysis in SaigenBio. Use for analysis plans, recorded execution, research questions about Canvas results, historical reconstruction, and grouping results.
 ---
 
 # Record an analysis
+
+## Cite research behind an answer
+
+When answering a question about a Canvas result or plan using papers, web documentation, or previous analyses, save the sources on that state's detail page as part of the answer. Use the [research citation example](references/story.md#cite-research-on-a-result) to attach each source to the claim or decision it supports with `saigen explain`. This also applies to follow-up questions after execution. Cite material you actually inspected. Distinguish what the source reports from your interpretation of the current result.
+
+Use the state the researcher is discussing. For a general question with no relevant state, give references in chat. Respect requests for a chat-only answer. Avoid creating a node solely to hold citations.
 
 ## Acquire or import a dataset
 
@@ -151,7 +157,7 @@ Start with the [nf-core pipeline catalog](https://nf-co.re/pipelines/), the [Sna
 
 Recommend one workflow when the fit is clear. Give its release or commit and source link, the reason it fits, which existing artifacts it can use, what else it needs, and what it should produce. Offer alternatives when the tradeoff matters. Say when no suitable match was found. Report SaigenBio tracking support independently of scientific fit. Check the installed CLI with `saigen workflow engines` and the adapter's constraints before claiming support for the exact workflow and configuration.
 
-Keep discovery in chat using documentation and recorded workspace context. If the researcher asks to preview a chosen workflow, follow **Existing workflow pipelines** to publish a concrete proposal when the adapter supports it. If support is uncertain or unavailable, explain the gap in chat. The chosen version, inputs, parameters, stage mappings, and expected outputs need review before execution.
+Discuss candidates in chat. When a recommendation concerns an identified Canvas state, follow **Cite research behind an answer** and attach the release or documentation supporting the recommendation. If the researcher asks to preview a chosen workflow, follow **Existing workflow pipelines** to publish a concrete proposal when the adapter supports it. If support is uncertain or unavailable, explain the gap in chat. The chosen version, inputs, parameters, stage mappings, and expected outputs need review before execution.
 
 ## Existing workflow pipelines
 

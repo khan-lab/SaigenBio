@@ -35,6 +35,11 @@ html=ui.render({...base,entries:[{...decision,kind:'finding',summary:'One record
 assert.match(html,/<h3>Findings<\/h3>/);
 assert.match(html,/Reported finding/);
 assert.match(html,/One recorded finding/);
+const citation={type:'web',id:'https://example.org/study',location:'Earlier study, figure 2 & appendix'};
+html=ui.render({...base,entries:[{...decision,evidence:[citation,...decision.evidence]}]},'');
+assert.match(html,/<h4>References<\/h4>.*href="https:\/\/example.org\/study"[^>]*>Earlier study, figure 2 &amp; appendix<\/a>.*Attribution &amp; evidence · 1.*JSONL lines 42–45/);
+html=ui.render({...base,entries:[{...decision,evidence:[{...citation,id:'javascript:alert(1)'}]}]},'');
+assert.doesNotMatch(html,/href="javascript:/);
 html=ui.render({...base,entries:[{...decision,supersededBy:'ex2'},{...decision,id:'ex2',summary:'Correction'}],archive:{label:'Cancelled proposal',reason:'Different method requested'},replacements:[{...decision,kind:'replacement',states:['old'],replacementStateId:'new'}]},'',{});
 assert.ok(html.includes('Earlier statement (corrected)'));
 assert.ok(html.includes('data-entry-link="ex2"'));

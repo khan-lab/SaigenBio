@@ -2,6 +2,7 @@
 import copy
 import json
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from .records import RecordError, now, text, uid
 
@@ -109,9 +110,19 @@ def append(store, document, revision, actor='AI agent'):
     if not isinstance(evidence, list) or len(evidence) > 50:
         raise RecordError('Supply up to 50 evidence references')
     for reference in evidence:
-        if not isinstance(reference, dict) or set(reference) != {'type', 'id', 'location'} or not isinstance(reference['type'], str) or reference['type'] not in {'artifact', 'state', 'event'}:
-            raise RecordError('Evidence needs type (artifact/state/event), id and location')
+        if not isinstance(reference, dict) or set(reference) != {'type', 'id', 'location'} or not isinstance(reference['type'], str) or reference['type'] not in {'artifact', 'state', 'event', 'web'}:
+            raise RecordError('Evidence needs type (artifact/state/event/web), id and location')
         text(reference['location'], 'evidence location', 1000, True)
+        if reference['type'] == 'web':
+            url = text(reference['id'], 'reference URL', 4096, True)
+            try:
+                parts = urlsplit(url)
+                valid = (parts.scheme in {'https', 'http'} and parts.hostname and parts.username is None
+                         and '\\' not in url and all(c.isprintable() and not c.isspace() for c in url))
+            except ValueError:
+                valid = False
+            if not valid:
+                raise RecordError('Web evidence needs an absolute HTTP or HTTPS source URL')
     if 'historicalAt' in entry:
         text(entry['historicalAt'], 'historical date', 100, True)
         try:
@@ -141,7 +152,7 @@ def append(store, document, revision, actor='AI agent'):
                     raise RecordError('Unknown evidence artifact')
             elif ref['type'] == 'state':
                 locate(flow, ref['id'], events)
-            elif type(ref['id']) is not int or ref['id'] not in known:
+            elif ref['type'] == 'event' and (type(ref['id']) is not int or ref['id'] not in known):
                 raise RecordError('Unknown evidence event')
         entries = flow.setdefault('explanations', {})
         if 'supersedes' in entry:
