@@ -83,6 +83,16 @@ class StoryTests(unittest.TestCase):
                 append(self.store, entry, before['revision'])
             self.assertEqual(self.store.flow(), before)
 
+    def test_web_reference_stays_with_claim(self):
+        reference = {'type': 'web', 'id': 'https://example.org/paper#fig2', 'location': 'Prior study, Figure 2'}
+        self.add({**self.decision, 'evidence': [reference, *self.decision['evidence']]})
+        entries = read(self.store, 'plan')['entries']
+        self.assertEqual(entries[0]['evidence'], [reference, *self.decision['evidence']])
+        self.assertFalse(read(self.store, 'input')['entries'])
+        for url in ['javascript:alert(1)', '//example.org', 'https:///missing-host', 'https://[', None]:
+            with self.subTest(url=url), self.assertRaises(RecordError):
+                self.add({**self.decision, 'evidence': [{**reference, 'id': url}]})
+
     def test_reported_historical_time_is_not_recording_time(self):
         self.add({**self.decision,'historicalAt':'2020-02-01T10:00:00Z','evidenceKind':'inferred'})
         story = read(self.store, 'plan')

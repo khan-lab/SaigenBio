@@ -65,6 +65,9 @@ def snapshot(store, flow, selected, notes, scripts):
         for entry in entries:
             if entry["id"] not in corrected and set(entry["states"]) <= chosen:
                 statement = {k: entry[k] for k in ("kind", "summary", "evidenceKind") if k in entry}
+                references = [ref for ref in entry.get("evidence", []) if ref["type"] == "web"]
+                if references:
+                    statement["references"] = references
                 for sid in entry["states"]:
                     statements.setdefault(sid, []).append(statement)
     for n in flow["states"]:

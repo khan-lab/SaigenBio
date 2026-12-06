@@ -49,7 +49,9 @@ Example document (replace IDs with existing records):
 }
 ```
 
-Statement kinds are `question`, `finding`, `interpretation` and `limitation`; these need only `kind`, `states` and `summary`. Optional `actions` narrows the scope to particular incoming actions. Reference types are `artifact`, `state` and `event` (numeric revision). Preserve conversation sources through import or reconstruction before referencing them.
+Statement kinds are `question`, `finding`, `interpretation` and `limitation`; these need only `kind`, `states` and `summary`. Optional `actions` narrows the scope to particular incoming actions. Reference types are `artifact`, `state`, `event` (numeric revision), and `web`. Preserve conversation sources through import or reconstruction before referencing them.
+
+When an agent consults papers or documentation to explain a result, its detail page shows **References** beside the statement they support. A web reference uses the source's HTTP(S) URL as its `id` and a readable citation with the relevant section as its `location`. Earlier Canvas results and preserved documents appear under **Attribution & evidence**.
 
 Other optional fields are `historicalAt` (ISO timestamp with timezone) and `supersedes` (the latest explanation ID being corrected). Corrections keep the same kind and state scope. Participant roles are `proposer`, `contributor`, `approver`, `executor` and `recorder`. Recording an explanation never grants execution approval or changes workflow configuration approval.
 

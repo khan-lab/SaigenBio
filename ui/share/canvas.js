@@ -32,6 +32,19 @@
       for (const entry of entries) {
         element("strong", [entry.kind, entry.evidenceKind].filter(Boolean).join(" · "), block);
         element("p", entry.summary, block);
+        if (entry.references?.length) {
+          element("strong", "References", block);
+          const list = element("ul", null, block);
+          for (const ref of entry.references) {
+            const item = element("li", null, list);
+            if (/^https?:\/\//i.test(ref.id)) {
+              const link = element("a", ref.location, item);
+              link.href = ref.id;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+            } else item.textContent = ref.location;
+          }
+        }
       }
     }
     const outputs = (n.artifactIds || []).map(id => ({id, ...data.artifacts[id], embedded:true}));
