@@ -127,10 +127,10 @@ def export_html(store, args):
         raise RecordError("Choose an output filename ending in .html")
     assets = UI / "share"
     script = "\n".join(p.read_text(encoding="utf-8") for p in
-                       (UI / "geometry.js", UI / "analysis-groups.js", assets / "canvas.js"))
+                       (UI / "geometry.js", UI / "analysis-groups.js", UI / "output-gallery.js", assets / "canvas.js"))
     policy_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     page = (assets / "canvas.html").read_text(encoding="utf-8").replace("SCRIPT_HASH", policy_hash)
-    page = page.replace("/*STYLE*/", (assets / "canvas.css").read_text(encoding="utf-8"))
+    page = page.replace("/*STYLE*/", (assets / "canvas.css").read_text(encoding="utf-8") + "\n" + (UI / "output-gallery.css").read_text(encoding="utf-8"))
     page = page.replace("/*VIEWER*/", script).replace("/*SNAPSHOT*/", json.dumps(data).replace("<", r"\u003c"))
     # Publish a complete new file; never overwrite a colleague's existing export.
     with tempfile.NamedTemporaryFile(dir=output.parent, mode="w", encoding="utf-8") as tmp:

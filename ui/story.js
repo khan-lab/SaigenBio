@@ -32,11 +32,11 @@ globalThis.SaigenStory=Object.freeze({create({escape:esc,shortDate}){
   actionLabels=new Map(actions.map(a=>[a.id,a.label||a.id]));
   const expectedFiles=n.expectedFiles?.length?'<ul class="expected-files">'+n.expectedFiles.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul>':'';
   const expected=paragraph(n.expectedSummary)+expectedFiles;
-  let results='';
+  let results=visual;
   for(const [kind,label] of [['finding','Findings'],['interpretation','Interpretations'],['limitation','Limitations']]){
    results+=item(label,active(kind).map(entry).join(''));
   }
-  results+=visual+(details.outputs||'');
+  results+=details.outputs||'';
   const planned=n.status==='planned';
   let background=item('Scientific question',active('question').map(entry).join(''));
   if(story.archive)background+=paragraph(story.archive.reason);
@@ -61,7 +61,7 @@ globalThis.SaigenStory=Object.freeze({create({escape:esc,shortDate}){
    history+='<details><summary>Expected outputs</summary>'+expected+'</details>';
   }
   for(const a of actions)if(a.reason?.trim())background+='<article class="story-entry"><h3>Stated purpose'+(actions.length>1?' · '+esc(a.label||a.id):'')+'</h3>'+paragraph(a.reason)+'<details class="story-evidence"><summary>Attribution</summary><p class="action-meta">'+(a.writtenBy?'Recorded by '+esc(a.writtenBy)+' · ':'')+esc(a.reasonSource||'Declared purpose')+'</p></details></article>';
-  background+=item('Decisions',active('decision').map(entry).join(''));
+  const decisions=active('decision').map(entry).join('');
   for(const e of story.replacements||[])history+='<article class="story-entry"><h3>Replacement relationship</h3><p>'+e.states.map(id=>stateLink(id)).join(' + ')+' → '+stateLink(e.replacementStateId)+'</p>'+entry(e)+'</article>';
   const who=story.participants.length?'<p class="detail-empty">Names and roles are declarations. Recorder identity does not establish approval.</p><ul class="story-people">'+story.participants.map(p=>{
    const context=p.explanationId?'<a href="#explanation-'+esc(p.explanationId)+'" data-entry-link="'+esc(p.explanationId)+'">'+esc(p.context)+'</a>':esc(p.context);
@@ -70,17 +70,18 @@ globalThis.SaigenStory=Object.freeze({create({escape:esc,shortDate}){
   }).join('')+'</ul>':'';
   const labels={'plan.proposed':'Plan proposed','run.started':'Execution started','run.finished':'Execution finished','run.completed':'Execution completed','run.failed':'Execution failed','run.cancelled':'Execution cancelled','run.contact_lost':'Recorder contact lost','workflow.launch_reserved':'Workflow launch reserved','workflow.run_observed':'Workflow run registered','workflow.finished':'Workflow attempt finished','workflow.evidence':'Workflow evidence recorded','workflow.reconciliation_failed':'Workflow reconciliation failed','workflow.contact_lost':'Workflow recorder contact lost','run.command':'Command recorded','flow.edited':'State or relationship edited','flow.undo':'Edit undone','workflow.proposed':'Workflow proposed','workflow.approved':'Workflow approval declared','workflow.cancelled':'Workflow cancelled','reconstruction.proposed':'Reconstruction recorded','reconstruction.reviewed':'Reconstruction reviewed','explanation.recorded':'Explanation or decision recorded'};
   const when=story.timeline.length?'<p class="detail-empty">Dates below are recorder event times. Reported historical dates remain attached to their statements.</p><ol class="story-timeline">'+story.timeline.map(e=>'<li id="event-'+esc(e.revision)+'"><details><summary>'+esc(labels[e.kind]||e.kind.replaceAll('.',' '))+'</summary><pre>'+esc(JSON.stringify(e.payload,null,2))+'</pre></details><p>'+esc(shortDate(e.at))+' · '+esc(e.actor)+' · Event '+esc(e.revision)+'</p></li>').join('')+'</ol>':'';
-  history+=item('Participants',who)+item('Timeline',when)+(details.history||'')+terminal;
+  if(who)history+='<details><summary>Participants</summary>'+who+'</details>';
+  if(when)history+='<details><summary>Execution timeline</summary>'+when+'</details>';
+  history+=(details.history||'')+terminal;
   if(!planned)results+=proposalLimitations;
   const sections=[
+   ['Results &amp; outputs',results+(planned?item('Expected outputs',expected+proposalLimitations):'')],
    ['Background &amp; purpose',background],
-   ['Results &amp; outputs',results],
-   ['Expected outputs',planned?expected+proposalLimitations:''],
    [planned?'Planned inputs':'Inputs',details.inputs],
-   [planned?'Proposed method &amp; code':'Method &amp; code',details.method],
+   [planned?'Proposed method':'Method',details.method],
+   ['Decisions &amp; history',decisions+history],
   ];
-  return sections.filter(([,body])=>body).map(([label,body])=>section(label,body)).join('')+
-   (history?'<details class="detail-section detail-card story-section story-history"><summary>History &amp; evidence</summary>'+history+'</details>':'');
+  return sections.filter(([,body])=>body).map(([label,body])=>section(label,body)).join('');
  }
  return Object.freeze({render});
 }});

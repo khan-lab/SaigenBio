@@ -1,15 +1,18 @@
 # Understand results and decisions
 
-State details use four principal sections:
+The detail page starts with the result. Sections appear when they have recorded content.
 
-| Section | Shows |
+| Section | What you can inspect |
 | --- | --- |
-| What | Intended result, recorded files, and separately attributed questions, findings, interpretations and limitations |
-| Why | Decisions, rationale, alternatives, agreement basis, stated action purposes and replacement relationships |
-| Who | Declared proposers, contributors, approval participants, execution actors, reviewers and recorders, associated with their records |
-| When | Recorder event times and expandable event records; reported historical dates stay with their statements |
+| Results & outputs | Saved figures, CSV/TSV previews, findings, interpretations, limitations, and expected outputs for plans |
+| Background & purpose | The scientific question, stated purpose, and attributed annotations |
+| Inputs | Source states, preserved input files, and workflow input bindings |
+| Method | The recorded or proposed method, parameters, selected script excerpts, and expandable command and script records |
+| Decisions & history | Recorded rationale, alternatives, agreement, original plans, replacements, participants, and execution timeline |
 
-**How** expands methods, parameters, commands, scripts and execution evidence. **Where** expands source states, input/output files and references. The detail screen shows sections when they have content. Ordinary notes remain annotations; a successful execution does not establish a biological conclusion.
+When a result has several figures or tables, select a thumbnail or use the previous and next buttons. With a thumbnail focused, use the left and right arrow keys to compare outputs. A single preview opens directly. **Enlarge** opens a figure with zoom, pan, and fit controls, or a wider table preview. Escape or **Close** returns to the same output.
+
+A table preview contains only the recorded rows and columns shown. **Download full CSV/TSV** is available for preserved tables served by the live viewer (up to 10 MB). Offline HTML shares include the embedded preview. Reconstruction and verification records remain available for the results they describe.
 
 ## Add or correct an explanation
 
