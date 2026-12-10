@@ -73,6 +73,54 @@ class AnalysisGroupsTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             replace(self.store, [], rev, "AI agent")
 
+    def test_maintain_agreed_phases_through_cli_and_undo(self):
+        path = self.root / "groups.json"
+        def save(groups, *options):
+            path.write_text(json.dumps(groups))
+            return self.cli("groups", "save", "--revision", str(self.store.flow()["revision"]),
+                            "--file", str(path), *options)
+
+        rule = "Group by phase. Leave shared input and cross-phase QC outside."
+        fit, de_state = self.store.begin("Differential expression", ["input"], ["example", "fit"],
+                                         "Tester", "", [], [], {}, {}, ident="de_result")
+        self.store.finish(fit, "completed", 0, [], [])
+        de = {"id": "de", "title": "Differential expression", "stateIds": [de_state]}
+        agreed = save([de], "--guidance", rule)
+        for key, title in [("go", "GO enrichment"), ("hallmark", "Hallmark enrichment"), ("qc", "Shared QC")]:
+            aid, _ = self.store.begin(title, [de_state], ["example", key], "Tester", "", [], [], {}, {}, ident=key)
+            self.store.finish(aid, "completed", 0, [], [])
+        analysis = self.store.flow()
+        pathway = {"id": "pathways", "title": "Pathway enrichment", "stateIds": ["go"]}
+        first = save([de, pathway], "--extend-only")
+        pathway["stateIds"].append("hallmark")
+        added = save([de, pathway], "--extend-only")
+        self.assertEqual(added["guidance"], rule)
+        self.assertEqual(added["groups"][-1]["stateIds"], ["go", "hallmark"])
+        self.assertEqual(save([{**pathway, "stateIds": ["hallmark", "go"]}, de], "--extend-only"), added)
+        self.assertEqual(self.cli("groups", "show"), added)
+        self.assertTrue(self.store.events()[-1]["undoable"])
+        for key in ("states", "actions", "artifacts"):
+            self.assertEqual(self.store.flow()[key], analysis[key])
+        with self.assertRaises(Conflict):
+            self.store.undo(first["revision"], added["revision"])
+        undone = self.store.undo(added["revision"], added["revision"])
+        self.assertEqual(undone["analysisGroups"], first["groups"])
+        undone = self.store.undo(first["revision"], undone["revision"])
+        self.assertEqual(undone["analysisGroups"], agreed["groups"])
+        self.assertEqual(undone["groupGuidance"], rule)
+        for key in ("states", "actions", "artifacts"):
+            self.assertEqual(undone[key], analysis[key])
+
+    def test_additions_cannot_reorganize_existing_results(self):
+        rev = self.before["revision"]
+        with self.assertRaises(RecordError):
+            replace(self.store, [self.group], rev, "Agent", extend_only=True)
+        saved = replace(self.store, [self.group], rev, "Human")
+        for groups in ([], [{**self.group, "title": "Other"}], [{**self.group, "stateIds": ["model"]}]):
+            with self.subTest(groups=groups), self.assertRaises(RecordError):
+                replace(self.store, groups, saved["revision"], "Agent", extend_only=True)
+            self.assertEqual(show(self.store), saved)
+
     def test_removed_members_do_not_reattach_to_a_reused_state_id(self):
         saved = replace(self.store, [self.group], self.before["revision"], "AI agent")
         after = self.store.edit([{"op": "delete_state", "id": "model"}], saved["revision"])

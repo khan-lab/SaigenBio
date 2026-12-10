@@ -91,7 +91,8 @@ Before reporting completion:
 1. Read `saigen flow --project PATH` for the same active project.
 2. Confirm that the returned run's state and incoming action exist, refer to the intended parents, and have a completed execution status.
 3. Confirm that the expected output artifacts are attached to that state and inspect their preserved contents. A completed command with missing or invalid outputs is not a successful analysis.
-4. Report the scientific result and link or identify its saved output. Say that it is recorded only after these checks. Do not claim that the browser visibly updated unless you observed it; the flow check verifies the underlying record.
+4. If the canvas already has groups, follow **Maintain agreed groups as results arrive** for the new results, including outputs of a workflow recorded together.
+5. Report the scientific result and link or identify its saved output. Say that it is recorded only after these checks. Do not claim that the browser visibly updated unless you observed it; the flow check verifies the underlying record.
 
 If recording fails, explain that the result is not yet reflected in SaigenBio. Preserve failed attempts. For a result previously generated outside the wrapper, either rerun its actual computation through the wrapper within the user's authorized scope, or import the existing file as evidence with unrecorded execution explicitly stated. Never fabricate earlier execution history.
 
@@ -180,6 +181,16 @@ When someone asks how a recorded analysis was done or what a statistic actually 
 Read the active project and CLI from `saigen-workspace.json`. Inspect `saigen flow` for state IDs and dependencies and `saigen groups show` for the saved arrangement. Review both at the same project revision. Propose a hierarchy using the researcher's preferred depth and membership. Show the nesting, name the member results, explain the rationale, and point out shared or ambiguous results to leave outside. A state can be assigned directly to one group and will also appear under its ancestors. Preserve unrelated groups and use existing states and connections.
 
 Discuss and refine the grouping before saving. After the researcher agrees, pass the complete list to `saigen groups save --file groups.json --revision REV` using the reviewed revision. Each object has `id`, `title`, direct `stateIds`, and optional `parentId` and `reason`. A parent may have an empty `stateIds` list when its descendants contain states. Use stable group IDs for revisions. On a revision conflict, re-read the groups and states and resolve changes with the researcher before saving. Verify the final hierarchy and point them to the Canvas overview.
+
+Include `--guidance "…"` on that save to preserve the researcher's agreed organizing principle, level of detail, and exceptions (for example, “Group by phase within each cohort. Keep shared preprocessing outside.”). Future sessions can read it with `saigen groups show`.
+
+## Maintain agreed groups as results arrive
+
+During ordinary analysis on an organized canvas, inspect the saved guidance, existing group reasons, and the scientific purpose of the newly recorded results. Use the existing hierarchy when the fit is clear. If several new results form a distinct category at the agreed granularity, add a named group at the matching level. For example, on a canvas grouped by phase, GO enrichment and Hallmark enrichment downstream of Differential expression belong together in Pathway enrichment. Reuse that group if it exists. A QC result can use the same input and belong elsewhere. The Canvas derives group connections from recorded dependencies.
+
+Honor decisions to keep shared results outside groups, including placements the researcher declined or undid. If several placements fit, or an older canvas lacks enough guidance to tell, leave those results where they are and propose the alternatives in chat. An empty canvas organization still needs the initial grouping conversation.
+
+For clear additions, keep all existing group IDs, metadata, and members in the complete list, then run `saigen groups save --extend-only --file groups.json --revision REV` without waiting for an organization request. Skip the write if the results already belong there. On a stale revision, read the latest groups and flow and reassess. Briefly name the results, their group and parent, and the reason. The researcher can undo the placement from the main canvas with Cmd/Ctrl+Z.
 
 ## Bring in an existing analysis
 

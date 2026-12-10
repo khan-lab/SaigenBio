@@ -69,6 +69,9 @@ def main():
         operation.add_argument("--actor",default=argparse.SUPPRESS)
     save_groups.add_argument("--file",required=True,help="JSON array of groups")
     save_groups.add_argument("--revision",required=True,type=int)
+    mode = save_groups.add_mutually_exclusive_group()
+    mode.add_argument("--guidance", help="Agreed organizing principle, granularity and exceptions")
+    mode.add_argument("--extend-only", action="store_true", help="Add groups and members in one undoable edit")
     p=command("explain",help="Append an attributed statement, decision, correction or replacement link")
     p.add_argument("--file",required=True,help="Explanation JSON document")
     p.add_argument("--revision",type=int,required=True)
@@ -146,7 +149,8 @@ def main():
         elif args.command=="groups":
             from .analysis_groups import replace, show
             if args.operation=="show":result=show(store)
-            else:result=replace(store,json.loads(Path(args.file).read_text(encoding="utf-8")),args.revision,args.actor or "AI agent")
+            else:result=replace(store,json.loads(Path(args.file).read_text(encoding="utf-8")),args.revision,args.actor or "AI agent",
+                                guidance=args.guidance,extend_only=args.extend_only)
         elif args.command=="explain":
             from .story import append
             result=append(store,json.loads(Path(args.file).read_text()),args.revision,args.actor or "AI agent")
