@@ -152,6 +152,8 @@ The agent uses `saigen groups show` to read the saved groups and project revisio
 
 Run `saigen groups save --file groups.json --revision REV` with the revision you reviewed. An empty list clears the grouping. These commands store the Canvas organization, and the agent shortcut guides the conversation that produces it. See [how to refresh older workspace instructions](agent-integrations.md#refresh-existing-workspace-instructions).
 
+Use `--guidance` on the initial save to record the agreed rule and exceptions, such as “Group by analysis phase and keep shared inputs outside.” During ordinary analysis the agent can then place new results in a matching group or create a group at the agreed level. It explains each placement and asks in chat when the choice is ambiguous. For example, GO and Hallmark enrichment can share a Pathway enrichment group downstream of Differential expression. The agent uses `groups save --extend-only` for these additions. Cmd/Ctrl+Z on the main canvas undoes a placement in one step.
+
 ## Reuse a recorded file
 
 Use `--input artifact:ID` to pass a recorded file to a new run. If you omit `--from`, SaigenBio uses each artifact's unique owning result as a parent. In **Ask** mode, review the inferred connections with your agent before it uses `--approved`. In **Flexible** mode, unique connections can be recorded automatically. If several results own the same artifact, choose the intended parent with `--from`. Files supplied by path still need an explicit parent when no artifact owner provides one.

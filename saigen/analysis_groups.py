@@ -1,10 +1,16 @@
 """Persist an agreed Canvas organization alongside the analysis graph."""
-from .records import ID, RecordError, text
+from .records import ID, Conflict, RecordError, text
 
 
 def show(store):
-    flow = store.flow()
-    return {"revision": flow["revision"], "groups": flow.get("analysisGroups", [])}
+    return _organization(store.flow())
+
+
+def _organization(flow):
+    result = {"revision": flow["revision"], "groups": flow.get("analysisGroups", [])}
+    if "groupGuidance" in flow:
+        result["guidance"] = flow["groupGuidance"]
+    return result
 
 
 def _ancestors(groups, seeds):
@@ -37,51 +43,102 @@ def _validate_hierarchy(groups):
         raise RecordError("Every group needs a state or a subgroup containing states")
 
 
-def replace(store, groups, revision, actor):
-    if type(revision) is not int:
-        raise RecordError("A project revision is required")
+def _normalize(flow, groups):
     if not isinstance(groups, list):
         raise RecordError("Supply a JSON list of analysis groups")
+    known_states = {state["id"] for state in flow["states"]}
+    group_ids, titles, assigned = set(), set(), set()
+    normalized = []
+    for group in groups:
+        if (not isinstance(group, dict) or not {"id", "title", "stateIds"} <= group.keys()
+                or group.keys() - {"id", "title", "stateIds", "reason", "parentId"}):
+            raise RecordError("Each group needs id, title and stateIds, with optional reason and parentId")
+        ident, members = group["id"], group["stateIds"]
+        title = text(group["title"], "group title", 120, True).strip()
+        if not isinstance(ident, str) or not ID.fullmatch(ident) or ident in group_ids:
+            raise RecordError("Use unique, valid group IDs")
+        parent = group.get("parentId")
+        if parent is not None and (not isinstance(parent, str) or not ID.fullmatch(parent)):
+            raise RecordError(f"Invalid parent ID for {title}")
+        title_key = (parent, title.casefold())
+        if title_key in titles:
+            raise RecordError("Use distinct titles for groups with the same parent")
+        if not isinstance(members, list):
+            raise RecordError(f"{title} needs a list of direct states")
+        for state in members:
+            if not isinstance(state, str) or state not in known_states:
+                raise RecordError(f"{title} contains an unknown state")
+            if state in assigned:
+                raise RecordError(f"State {state} can only be assigned directly to one group")
+            assigned.add(state)
+        group_ids.add(ident)
+        titles.add(title_key)
+        reason = text(group.get("reason", ""), "group reason", 2000).strip()
+        record = {"id": ident, "title": title, "stateIds": members, "reason": reason}
+        if parent is not None:
+            record["parentId"] = parent
+        normalized.append(record)
+    _validate_hierarchy(normalized)
+    return normalized
 
-    def change(flow):
-        known_states = {state["id"] for state in flow["states"]}
-        group_ids, titles, assigned = set(), set(), set()
-        normalized = []
-        for group in groups:
-            if (not isinstance(group, dict) or not {"id", "title", "stateIds"} <= group.keys()
-                    or group.keys() - {"id", "title", "stateIds", "reason", "parentId"}):
-                raise RecordError("Each group needs id, title and stateIds, with optional reason and parentId")
-            ident, members = group["id"], group["stateIds"]
-            title = text(group["title"], "group title", 120, True).strip()
-            if not isinstance(ident, str) or not ID.fullmatch(ident) or ident in group_ids:
-                raise RecordError("Use unique, valid group IDs")
-            parent = group.get("parentId")
-            if parent is not None and (not isinstance(parent, str) or not ID.fullmatch(parent)):
-                raise RecordError(f"Invalid parent ID for {title}")
-            title_key = (parent, title.casefold())
-            if title_key in titles:
-                raise RecordError("Use distinct titles for groups with the same parent")
-            if not isinstance(members, list):
-                raise RecordError(f"{title} needs a list of direct states")
-            for state in members:
-                if not isinstance(state, str) or state not in known_states:
-                    raise RecordError(f"{title} contains an unknown state")
-                if state in assigned:
-                    raise RecordError(f"State {state} can only be assigned directly to one group")
-                assigned.add(state)
-            group_ids.add(ident)
-            titles.add(title_key)
-            reason = text(group.get("reason", ""), "group reason", 2000).strip()
-            record = {"id": ident, "title": title, "stateIds": members, "reason": reason}
-            if parent is not None:
-                record["parentId"] = parent
-            normalized.append(record)
-        _validate_hierarchy(normalized)
-        flow["analysisGroups"] = normalized
-        return {"groups": normalized}, None
 
-    flow = store.update("canvas.groups.updated", actor, change, revision)
-    return {"revision": flow["revision"], "groups": flow["analysisGroups"]}
+def _additions(previous, groups):
+    if not previous:
+        raise RecordError("Agree on an initial organization before extending it")
+    by_id = {g["id"]: g for g in groups}
+    ordered = []
+    for old in previous:
+        new = by_id.pop(old["id"], None)
+        if (new is None or {**new, "stateIds": old["stateIds"]} != old
+                or not set(old["stateIds"]).issubset(new["stateIds"])):
+            raise RecordError("An additions-only save must keep existing groups and memberships")
+        members = set(old["stateIds"])
+        new["stateIds"] = old["stateIds"] + [sid for sid in new["stateIds"] if sid not in members]
+        ordered.append(new)
+    return ordered + list(by_id.values())
+
+
+def restore_groups(flow, operation):
+    current = flow.get("analysisGroups", [])
+    if current != operation["expected"]:
+        raise Conflict("The groups changed after this edit. Review the current organization before undoing.")
+    restored = _normalize(flow, operation["groups"])
+    flow["analysisGroups"] = restored
+    return {"op": "restore_groups", "groups": current, "expected": restored}
+
+
+def replace(store, groups, revision, actor, *, guidance=None, extend_only=False):
+    if type(revision) is not int:
+        raise RecordError("A project revision is required")
+    if extend_only and guidance is not None:
+        raise RecordError("Change grouping guidance through an agreed organization edit")
+
+    flow = store.flow()
+    if flow["revision"] != revision:
+        raise Conflict("The project changed. Review the latest state and save again.")
+    previous = flow.get("analysisGroups", [])
+    normalized = _normalize(flow, groups)
+    if extend_only:
+        normalized = _additions(previous, normalized)
+    rule = flow.get("groupGuidance", "") if guidance is None else text(guidance, "group guidance", 4000).strip()
+    if not normalized:
+        rule = ""
+    if normalized == previous and rule == flow.get("groupGuidance", ""):
+        return _organization(flow)
+
+    def change(current):
+        current["analysisGroups"] = normalized
+        if rule:
+            current["groupGuidance"] = rule
+        else:
+            current.pop("groupGuidance", None)
+        inverse = [{"op": "restore_groups", "groups": previous, "expected": normalized}] if extend_only else None
+        payload = {"groups": normalized}
+        if rule:
+            payload["guidance"] = rule
+        return payload, inverse
+
+    return _organization(store.update("canvas.groups.updated", actor, change, revision))
 
 
 def remove_missing_members(flow, removed_ids):
@@ -94,3 +151,5 @@ def remove_missing_members(flow, removed_ids):
     by_id = {group["id"]: group for group in groups}
     retained = _ancestors(by_id, (group["id"] for group in groups if group["stateIds"]))
     flow["analysisGroups"] = [group for group in groups if group["id"] in retained]
+    if not retained:
+        flow.pop("groupGuidance", None)

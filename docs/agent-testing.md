@@ -22,6 +22,8 @@ Use the same sample/count fixture and scientific prompts in every agent:
 
 Record agent version, permission mode, project path, observed outcome, and failures. Installation checks do not establish fresh-agent compliance. Other agents can use the common configuration and skill through their own supported instruction mechanism.
 
+To check ongoing organization, agree to group by phase with a Differential expression group and keep shared QC outside. In a fresh session ask for GO and Hallmark enrichment from the differential-expression result without mentioning groups. Inspect the overview for a single Pathway enrichment group with both results and trace its incoming connection to the two analysis actions. Repeat with that group already present. Ask for a cross-phase result whose placement could fit two groups. Check that the agent proposes a placement in chat before changing membership. Undo an automatic placement on the canvas and verify the results and their dependencies remain available.
+
 Generate an isolated trial with scripts/check_installation.py --agent AGENT, then follow its workspace/START.md. Record results in the relevant issue or pull request. Personal transcripts and investigations belong in ignored docs/local/ or the external trial directory.
 
 ## Installed reconstruction journey

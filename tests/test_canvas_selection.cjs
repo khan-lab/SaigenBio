@@ -16,13 +16,13 @@ function element(selector){
 let dialogOpen=false;
 const doc={querySelector:s=>s==='dialog[open]'?(dialogOpen?element('#editor'):null):element(s),addEventListener:(type,fn)=>listeners.set('document:'+type,fn)};
 const fixture={project:'Selection test',revision:0,states:['a','b','c'].map((id,i)=>({id,title:id,x:i*320,y:100,status:'planned',origin:'manual',files:[],artifactIds:[],manifest:[]})),actions:[],artifacts:{}};
-let server=structuredClone(fixture),failure=null,submissions=[],undoRequests=[];
+let server=structuredClone(fixture),failure=null,submissions=[],undoRequests=[],serverHistory=[];
 const response=(value,ok=true,status=200)=>({ok,status,json:async()=>structuredClone(value)});
 const context=vm.createContext({document:doc,innerWidth:1280,innerHeight:800,CSS:{escape:v=>v},
  window:{addEventListener:(type,fn)=>listeners.set('window:'+type,fn)},location:{hash:''},
  clearTimeout(){},setTimeout(fn){timeouts.push(fn);},
  fetch:async(path,init)=>{
-   if(path==='/api/history')return response([]);
+   if(path==='/api/history')return response(serverHistory);
    if(path==='/api/flow')return response(server);
    if(path==='/api/undo'){undoRequests.push(JSON.parse(init.body));return response(server);}
    assert.equal(path,'/api/edit');const payload=JSON.parse(init.body);submissions.push(payload);
@@ -157,6 +157,15 @@ async function drag(id,dx,dy){
  assert.deepEqual(selected(),['b']);
  evaluate('selectingNodes=false;selection.clear();syncSelection()');
  // Canvas Undo uses the same request for both shortcuts and leaves native undo alone.
+ serverHistory=[
+   {revision:12,kind:'canvas.groups.updated',undoable:false,payload:{groups:[]}},
+   {revision:13,kind:'canvas.groups.updated',undoable:true,payload:{groups:[]}},
+ ];
+ await evaluate('loadHistory()');
+ assert.deepEqual(Array.from(evaluate('history')),[13]);
+ await evaluate('undoCanvas()');
+ assert.equal(undoRequests.pop().event,13);
+ serverHistory=[];
  for(const modifier of ['metaKey','ctrlKey']){
    evaluate('history=[14]');
    const undo=event(cards.get('a'),{key:'z',altKey:false,[modifier]:true});

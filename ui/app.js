@@ -51,7 +51,7 @@ const request=SaigenAPI.create(()=>token);
 async function loadHistory(){
  allEvents=await request("/api/history");
  const undone=new Set(allEvents.filter(e=>e.kind==="flow.undo").map(e=>e.payload.undoOf));
- history=allEvents.filter(e=>e.kind==="flow.edited"&&e.undoable&&!undone.has(e.revision)
+ history=allEvents.filter(e=>["flow.edited","canvas.groups.updated"].includes(e.kind)&&e.undoable&&!undone.has(e.revision)
    &&!e.payload.operations?.every(op=>op.op==="edit_overview")).map(e=>e.revision);
  $("#undo").disabled=!history.length;
 }
