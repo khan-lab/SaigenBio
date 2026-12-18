@@ -110,6 +110,16 @@ def snapshot(store, flow, selected, notes, scripts):
     return result
 
 
+def interactive_page(data):
+    assets = UI / "share"
+    script = "\n".join(p.read_text(encoding="utf-8") for p in
+                       (UI / "geometry.js", UI / "analysis-groups.js", UI / "output-gallery.js", assets / "canvas.js"))
+    policy_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    page = (assets / "canvas.html").read_text(encoding="utf-8").replace("SCRIPT_HASH", policy_hash)
+    page = page.replace("/*STYLE*/", (assets / "canvas.css").read_text(encoding="utf-8") + "\n" + (UI / "output-gallery.css").read_text(encoding="utf-8"))
+    return page.replace("/*VIEWER*/", script).replace("/*SNAPSHOT*/", json.dumps(data).replace("<", r"\u003c"))
+
+
 def export_html(store, args):
     flow = store.flow()
     if args.revision is not None and args.revision != flow["revision"]:
@@ -123,18 +133,18 @@ def export_html(store, args):
                "states": [{"id": n["id"], "title": n["title"]} for n in data["states"]],
                "includeNotes": args.include_notes, "includeScripts": args.include_scripts,
                "artifacts": contents}
+    if args.static:
+        summary["static"] = True
     if args.preview:
         return summary
     output = Path(args.output).expanduser()
     if output.suffix.lower() != ".html":
         raise RecordError("Choose an output filename ending in .html")
-    assets = UI / "share"
-    script = "\n".join(p.read_text(encoding="utf-8") for p in
-                       (UI / "geometry.js", UI / "analysis-groups.js", UI / "output-gallery.js", assets / "canvas.js"))
-    policy_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-    page = (assets / "canvas.html").read_text(encoding="utf-8").replace("SCRIPT_HASH", policy_hash)
-    page = page.replace("/*STYLE*/", (assets / "canvas.css").read_text(encoding="utf-8") + "\n" + (UI / "output-gallery.css").read_text(encoding="utf-8"))
-    page = page.replace("/*VIEWER*/", script).replace("/*SNAPSHOT*/", json.dumps(data).replace("<", r"\u003c"))
+    if args.static:
+        from .static_html import render
+        page = render(data)
+    else:
+        page = interactive_page(data)
     # Publish a complete new file; never overwrite a colleague's existing export.
     with tempfile.NamedTemporaryFile(dir=output.parent, mode="w", encoding="utf-8") as tmp:
         tmp.write(page)
