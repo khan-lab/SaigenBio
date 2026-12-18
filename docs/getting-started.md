@@ -127,7 +127,11 @@ Choose **Groups** to see top-level group cards and ungrouped nodes. Each group c
 
 Drag a group card to move all its members together, keeping their relative positions. Alignment guides snap its left or top edge to nearby cards. Hold Alt (Option on Mac) to bypass snapping, or press Escape to cancel the drag. With the card focused, use Shift + arrow keys to move it. Each move can be undone. If groups overlap because their members are interleaved, use **Auto-arrange** in Groups view to space them out. Older projects open at their saved individual node positions, which now determine the group centers.
 
-Each state can be assigned directly to one group or remain ungrouped. A group can hold results, subgroups, or both. Its summary counts results across all descendants and shows running and failed counts when applicable. Archiving or deleting a state removes its membership, and groups with no results anywhere under them disappear. Grouping leaves the original positions, states, actions, and artifacts intact.
+Each state can be assigned directly to one group or remain ungrouped. A group can hold results, subgroups, or both. Its summary counts visible results across its descendants and shows running and failed counts when applicable. Archiving hides a state while preserving its membership. Grouping leaves the original positions, states, actions, and artifacts intact.
+
+Choose **⋯ → Archive group** on a group card to hide that branch from the active Canvas. To archive a nested group, open its parent, use **Browse groups** to reach it, and choose **Archive group**. If any descendant is running, SaigenBio identifies the running work and keeps the branch visible. Use **Cmd/Ctrl+Z** to undo the archive in one step.
+
+Choose **Filter → Archived**, then **Open** to inspect a branch or **Restore** to bring it back. Restoration preserves the layout, bookmarks, and nesting. Previously archived results and subgroups stay archived. Active downstream results can still open archived inputs from **Inputs**.
 
 Hover over a group node or focus it with the keyboard to preview its results and internal connections in their current layout. On a touch screen, tap **Preview**. Preview cards show figures, tables, or summaries, and you can bookmark them for **Saved**. Scroll inside a large preview to explore the whole graph. Choose **Open group** for a full-width view of the same graph, where you can pan, zoom, and open result details. **Back to canvas** restores your previous view and zoom. Press Escape to dismiss a hover preview.
 

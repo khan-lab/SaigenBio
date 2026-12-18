@@ -9,6 +9,8 @@ globalThis.SaigenDetailController = Object.freeze({
     getEvents,
     getHash,
     changeArchive,
+    changeGroupArchive,
+    openArchivedGroup,
     goBack,
     backLabel = () => "Back to flow",
     request,
@@ -79,6 +81,7 @@ globalThis.SaigenDetailController = Object.freeze({
           ? storyCache.get(n.id)
           : null;
       const manuallyArchived = Object.hasOwn(flow.stateArchives ?? {}, n.id);
+      const archivedWithGroup = !!flow.groupArchivedStates?.[n.id];
       const canArchive = flow.archivableStateIds?.includes(n.id);
       loadStory(n.id);
       const incoming =
@@ -137,12 +140,12 @@ globalThis.SaigenDetailController = Object.freeze({
       }).render(n);
       $("#detail-content").innerHTML =
         '<nav class="detail-nav"><button class="back" id="back-flow">← ' + esc(backLabel()) + '</button><div class="detail-tools">' +
-        (story?.archive || manuallyArchived ? "" :
+        (story?.archive || manuallyArchived || archivedWithGroup ? "" :
           '<button class="quiet" id="add-explanation">Add explanation</button><button class="quiet" id="edit-detail">Edit state</button>') +
         (manuallyArchived ? '<button class="outline" id="restore-detail">Restore to canvas</button>' :
           canArchive ? '<details class="archive-menu"><summary aria-label="Result actions">⋯</summary><div class="canvas-menu-panel"><button id="archive-detail">Archive from canvas</button></div></details>' : "") +
         '</div></nav>' + breadcrumbs + '<div class="detail-kicker">' +
-        esc(manuallyArchived ? n.status + " · Archived" : story?.archive?.label || n.status) +
+        esc(manuallyArchived || archivedWithGroup ? n.status + " · Archived" : story?.archive?.label || n.status) +
         '</div><div class="detail-heading"><h1 class="detail-title">' +
         esc(n.title) +
         '</h1>' +
@@ -318,7 +321,24 @@ globalThis.SaigenDetailController = Object.freeze({
     async function openArchive() {
       try {
         const archived = await request("/api/archive");
-        $("#archive-body").innerHTML = archived.length
+        const flow = getFlow();
+        const groups = flow.analysisGroups ?? [];
+        const owners = flow.groupArchiveOwners ?? {};
+        const byId = new Map(groups.map(group => [group.id, group]));
+        const branchCards = groups.filter(group => owners[group.id] === group.id &&
+          !owners[group.parentId]).map(group => {
+          const members = flow.states.filter(state => flow.groupArchivedStates?.[state.id] === group.id &&
+            !Object.hasOwn(flow.stateArchives ?? {}, state.id));
+          const subgroups = groups.filter(child => child.id !== group.id && owners[child.id] === group.id);
+          const counts = [members.length + (members.length === 1 ? " result" : " results"),
+            subgroups.length + (subgroups.length === 1 ? " subgroup" : " subgroups")].join(" · ");
+          const title = byId.has(group.parentId) ? byId.get(group.parentId).title + " › " + group.title : group.title;
+          return '<article class="archived-group-card"><div><strong>' + esc(title) + '</strong><small>' +
+            esc(counts) + '</small></div><div><button class="outline" data-archive-group-open="' + esc(group.id) +
+            '">Open</button><button class="outline" data-archive-group-restore="' + esc(group.id) +
+            '">Restore</button></div></article>';
+        }).join("");
+        $("#archive-body").innerHTML = branchCards + (archived.length
           ? archived
               .map(
                 (n) =>
@@ -331,7 +351,7 @@ globalThis.SaigenDetailController = Object.freeze({
                   "</p>",
               )
               .join("")
-          : "<p>No archived work recorded.</p>";
+          : branchCards ? "" : "<p>No archived work recorded.</p>");
         $("#archive-body")
           .querySelectorAll("[data-archive-state]")
           .forEach(
@@ -341,7 +361,26 @@ globalThis.SaigenDetailController = Object.freeze({
                 openState(button.dataset.archiveState);
               }),
           );
-        $("#archive-dialog").showModal();
+        $("#archive-body").querySelectorAll("[data-archive-group-open]").forEach(button => {
+          button.onclick = () => {
+            $("#archive-dialog").close();
+            openArchivedGroup(button.dataset.archiveGroupOpen);
+          };
+        });
+        $("#archive-body").querySelectorAll("[data-archive-group-restore]").forEach(button => {
+          button.onclick = async () => {
+            button.disabled = true;
+            try {
+              await changeGroupArchive(button.dataset.archiveGroupRestore, false);
+              $("#archive-dialog").close();
+            } catch (error) {
+              button.disabled = false;
+              $("#archive-error").textContent = error.message;
+            }
+          };
+        });
+        $("#archive-error").textContent = "";
+        if (!$("#archive-dialog").open) $("#archive-dialog").showModal();
       } catch (error) {
         toast(error.message);
       }

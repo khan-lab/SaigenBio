@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from .analysis_groups import remove_missing_members
+from .analysis_groups import group_archived_states, remove_missing_members
 from .lineage import legacy_actions
 from .records import RecordError
 from .ui_assets import UI
@@ -42,7 +42,8 @@ def attachment(store, record, script):
 
 def snapshot(store, flow, selected, notes, scripts):
     all_ids = {n["id"] for n in flow["states"]}
-    chosen = set(selected) if selected else all_ids.difference(flow.get("stateArchives", {}))
+    archived = set(flow.get("stateArchives", {})) | group_archived_states(flow).keys()
+    chosen = set(selected) if selected else all_ids - archived
     if chosen - all_ids:
         raise RecordError("Unknown state IDs: " + ", ".join(sorted(chosen - all_ids)))
     result = {"project": flow["project"], "revision": flow["revision"], "states": [],
@@ -76,7 +77,7 @@ def snapshot(store, flow, selected, notes, scripts):
         state = {k: n[k] for k in ("id", "title", "x", "y", "status", "origin", "createdAt",
                                     "finishedAt", "expectedSummary", "artifactIds") if k in n}
         state["review"] = n.get("reconstruction", {}).get("review")
-        if n["id"] in flow.get("stateArchives", {}):
+        if n["id"] in archived:
             state["archived"] = True
         if scripts:
             state["scripts"] = n.get("code", {}).get("scriptArtifacts", [])

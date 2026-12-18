@@ -7,8 +7,12 @@ import unittest
 
 from saigen.agent_shortcuts import ORGANIZATION_PATHS
 from saigen.analysis_groups import replace, show
+from saigen.bookmarks import canvas_status, set_saved
 from saigen.records import Conflict, RecordError
+from saigen.state_archive import set_archived
 from saigen.store import Store
+from saigen.story import archive_index, read
+from saigen.views import CanvasView
 from saigen.workspace import setup
 
 
@@ -38,6 +42,48 @@ class AnalysisGroupsTests(unittest.TestCase):
             text=True, capture_output=True, timeout=10, check=True,
         )
         return json.loads(result.stdout)
+
+    def test_nested_archive_restore_and_undo_preserve_records(self):
+        layout = [
+            {**self.group, "stateIds": []},
+            {"id": "qc", "parentId": "analysis", "title": "QC", "stateIds": ["input"]},
+            {"id": "counting", "parentId": "analysis", "title": "Counting", "stateIds": ["counts"]},
+        ]
+        saved = replace(self.store, layout, self.before["revision"], "Human")
+        set_saved(self.store, "counts", True)
+        individually = set_archived(self.store, "input", True, saved["revision"], "Human")
+        def group_edit(op, ident, current):
+            return self.store.edit([{"op": op, "groupId": ident}], current["revision"])
+
+        child = group_edit("archive_group", "qc", individually)
+        parent = group_edit("archive_group", "analysis", child)
+        self.assertEqual(set(show(Store(self.root))["archivedGroupIds"]), {"analysis", "qc", "counting"})
+        self.assertEqual(CanvasView(Store(self.root)).flow()["groupArchivedStates"],
+                         {"input": "qc", "counts": "analysis"})
+        self.assertEqual([entry["id"] for entry in archive_index(self.store)], ["input"])
+        self.assertEqual(read(self.store, "model")["actions"][0]["from"], ["input", "counts"])
+
+        changed = [*layout[:2], {**layout[2], "stateIds": ["counts", "model"]}]
+        with self.assertRaisesRegex(RecordError, "archived branch"):
+            replace(self.store, changed, parent["revision"], "AI agent", extend_only=True)
+        restored = group_edit("restore_archived_group", "analysis", parent)
+        self.assertEqual(restored["groupArchives"], child["groupArchives"])
+        self.assertEqual(restored["stateArchives"], individually["stateArchives"])
+        self.assertEqual(canvas_status(self.store)["bookmarks"], ["counts"])
+        undone = self.store.undo(restored["revision"], restored["revision"])
+        self.assertEqual(undone["groupArchives"], parent["groupArchives"])
+        for key in ("analysisGroups", "states", "actions", "artifacts", "stateArchives"):
+            self.assertEqual(undone[key], individually[key])
+
+    def test_group_archive_blocks_running_descendant(self):
+        self.store.begin("Running QC", ["input"], ["qc"], "Human", "", [], [], {}, {}, ident="running")
+        saved = replace(self.store, [
+            {**self.group, "stateIds": []},
+            {"id": "qc", "parentId": "analysis", "title": "QC", "stateIds": ["running"]},
+        ], self.store.flow()["revision"], "Human")
+        with self.assertRaisesRegex(RecordError, "Running QC"):
+            self.store.edit([{"op": "archive_group", "groupId": "analysis"}], saved["revision"])
+        self.assertEqual(show(self.store), saved)
 
     def test_save_and_revise_through_cli_without_changing_analysis(self):
         before_events = self.store.events()

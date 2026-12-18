@@ -5,6 +5,7 @@ from .records import RecordError
 from .lineage import legacy_actions
 from .store import table_preview
 from .state_archive import can_archive
+from .analysis_groups import group_archive_owners, group_archived_states
 from .workflows.service import removal_options
 
 
@@ -36,9 +37,12 @@ class CanvasView:
         flow['actions'] = legacy_actions(flow)
         flow['removalOptions'] = removal_options(flow)
         archived = flow.get('stateArchives', {})
+        owners = group_archive_owners(flow.get('analysisGroups', []), flow.get('groupArchives', {}))
+        flow['groupArchiveOwners'] = owners
+        flow['groupArchivedStates'] = group_archived_states(flow, owners)
         flow['archivableStateIds'] = [
             state['id'] for state in flow['states']
-            if can_archive(state) and state['id'] not in archived
+            if can_archive(state) and state['id'] not in archived and state['id'] not in flow['groupArchivedStates']
         ]
         return flow
 

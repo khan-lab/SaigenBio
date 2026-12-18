@@ -192,6 +192,8 @@ Honor decisions to keep shared results outside groups, including placements the 
 
 For clear additions, keep all existing group IDs, metadata, and members in the complete list, then run `saigen groups save --extend-only --file groups.json --revision REV` without waiting for an organization request. Skip the write if the results already belong there. On a stale revision, read the latest groups and flow and reassess. Briefly name the results, their group and parent, and the reason. The researcher can undo the placement from the main canvas with Cmd/Ctrl+Z.
 
+`saigen groups show` lists hidden branches under `archivedGroupIds`, including subgroups of an archived parent. Preserve these groups and their membership during organization. Skip them when placing results routinely. Add results there only at the researcher's explicit request using an agreed organization edit. Explain that those results will be visible through **Filter → Archived** until the branch is restored.
+
 ## Bring in an existing analysis
 
 For selected Codex JSONL conversations, follow [Reading selected Codex JSONL sessions](references/reconstruction.md#reading-selected-codex-jsonl-sessions) to interpret messages and tool records and cite their original locations.

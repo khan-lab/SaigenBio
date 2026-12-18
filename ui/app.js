@@ -17,7 +17,7 @@ let camera={x:70,y:90,scale:.72},savedCamera=null,drag=null,hoverTimer=null,hide
 let ready=false,busy=false,token="",allEvents=[],artifactRequest=0;
 const getState=id=>flow.states.find(n=>n.id===id);
 const showingSaved=()=>!groupScope&&savedOnly&&!reports.active&&!latestFocus;
-const isArchived=id=>Object.hasOwn(flow.stateArchives??{},id);
+const isArchived=id=>Object.hasOwn(flow.stateArchives??{},id)||!!flow.groupArchivedStates?.[id];
 const activeStates=()=>flow.states.filter(n=>!isArchived(n.id));
 function activeGraph(){
  const states=activeStates().filter(node=>!showingSaved()||bookmarks.has(node.id));
@@ -295,7 +295,9 @@ function renderNodes(){
    reportBadge(n.id)+nodeContent(n)+(groupScope?"":'<span class="port" title="Connect to another state" aria-hidden="true"></span>')+
    '</button>'+(reports.active||connecting?"":bookmarkButton(n))+'</div>').join("")+
    (groupView?.summaries.map(group=>'<div class="analysis-group-slot">'+SaigenAnalysisGroups.card(group,esc,imagePreview)+
-     '<button type="button" class="group-preview-trigger" data-preview-group aria-controls="group-preview" aria-expanded="false" aria-label="Preview '+esc(group.title)+'">Preview</button></div>').join("")??"");
+     '<button type="button" class="group-preview-trigger" data-preview-group aria-controls="group-preview" aria-expanded="false" aria-label="Preview '+esc(group.title)+'">Preview</button>'+
+     '<details class="archive-menu group-card-menu" name="group-card-actions"><summary aria-label="Actions for '+esc(group.title)+'">⋯</summary><div class="canvas-menu-panel">'+
+     '<button data-group-open="'+esc(group.groupId)+'">Open group</button><button data-group-archive="'+esc(group.groupId)+'">Archive group</button></div></details></div>').join("")??"");
  positionGroupCards();
  syncSelection();
 }
@@ -369,9 +371,14 @@ function renderEdges(){
 }
 function projectGroups(){
  const graph=activeGraph();
- scopedGraph=groupScope?SaigenAnalysisGroups.internalGraph(graph,groupScope.id):null;
+ const scopedFlow=groupScope?.archiveRoot
+   ? {...flow,states:flow.states.filter(state=>flow.groupArchivedStates?.[state.id]===groupScope.archiveRoot&&
+      !Object.hasOwn(flow.stateArchives??{},state.id))}
+   : graph;
+ scopedGraph=groupScope?SaigenAnalysisGroups.internalGraph(scopedFlow,groupScope.id):null;
  groupView=!groupScope&&flow.analysisGroups?.length&&!showingSaved()?SaigenAnalysisGroups.project(graph,{
-   full:!groupsMode||reports.active||!!connecting||!!latestFocus,scale:camera.scale,figureFor:firstPlot
+   full:!groupsMode||reports.active||!!connecting||!!latestFocus,scale:camera.scale,figureFor:firstPlot,
+   archivedMembers:flow.states.filter(state=>flow.groupArchivedStates?.[state.id])
  }):null;
 }
 function focusProjectedState(stateId){
@@ -397,6 +404,7 @@ function renderGraph(){
  groupPreview.close();
  projectGroups();
  renderNodes();renderEdges();
+ $("#group-empty").hidden=!groupScope||!!scopedGraph?.nodes.length;
  const highlight=!!latestFocus&&!reports.active;
  $("#viewport").classList.toggle("latest-run-active",highlight);
  if(highlight){
@@ -414,13 +422,13 @@ function renderGraph(){
 }
 function render(){
  const group=groupScope&&flow.analysisGroups?.find(item=>item.id===groupScope.id);
- const lostGroup=groupScope&&!group;
+ const lostGroup=groupScope&&(!group||(flow.groupArchiveOwners?.[group.id]??null)!==groupScope.archiveRoot);
  if(lostGroup)restoreGroupCanvas();
- $("#group-view-bar").hidden=!group;
+ $("#group-view-bar").hidden=!groupScope;
  renderSelectButtons();
- if(group)$("#group-view-title").textContent=group.title;
- $("#edit-tools").hidden=!!group;
- $("#report-toggle").hidden=!!group;
+ if(groupScope)renderGroupNavigation(group);
+ $("#edit-tools").hidden=!!groupScope;
+ $("#report-toggle").hidden=!!groupScope;
  reconstructionReview.refresh(flow);
  $("#canvas-view-switch").hidden=!flow.analysisGroups?.length||reports.active;
  $("#canvas-filter-control").hidden=reports.active;
@@ -488,6 +496,14 @@ function zoom(factor,cx,cy){
 async function changeArchive(ids, archived){
  const op=archived?"archive_states":"restore_archived_states";
  return applyChange("/api/edit",{operations:[{op,stateIds:ids}]});
+}
+async function changeGroupArchive(groupId, archived){
+ const op=archived?"archive_group":"restore_archived_group";
+ await applyChange("/api/edit",{operations:[{op,groupId}]});
+ if(archived){
+   $("#canvas-filter").focus({preventScroll:true});
+   toast("Group archived. Find it under Filter → Archived.");
+ }
 }
 function positionSelection(){
  const el=$("#selection-tools"),nodes=selectedStates().map(n=>canvasState(n.id));
@@ -632,6 +648,7 @@ const explanationEditor = SaigenExplanationEditor.create({
 const detailController = SaigenDetailController.create({
  query: $, escape: esc, getFlow: () => flow, getState, getEvents: () => allEvents,
  changeArchive,
+ changeGroupArchive, openArchivedGroup: id => showGroupMembers(id, id),
  getHash: () => location.hash, goBack: () => { location.hash = ""; },
  backLabel: () => groupScope ? "Back to group" : "Back to flow",
  request, accept, toast, editor: explanationEditor, galleryItem,
@@ -761,7 +778,7 @@ $("#close-editor").onclick=$("#cancel-editor").onclick=()=>$("#editor").close();
 $("#editor").addEventListener("click",e=>{if(e.target===$("#editor")){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 function canUndoCanvas(){
  return ready&&history.length>0&&!busy&&!drag&&!connecting&&!reports.active&&
-   (!groupScope||allEvents.find(event=>event.revision===history.at(-1))?.payload.operations?.some(op=>op.op==="archive_states"))&&
+   (!groupScope||allEvents.find(event=>event.revision===history.at(-1))?.payload.operations?.some(op=>["archive_states","archive_group","restore_archived_group"].includes(op.op)))&&
    !$("#flow-view").hidden&&!document.querySelector("dialog[open]");
 }
 async function undoCanvas(){
@@ -837,7 +854,7 @@ $("#canvas-filter").onchange=async event=>{
 };
 $("#archive-dialog").addEventListener("close",()=>{
  renderSavedControls();
- if($("#detail-view").hidden)$("#canvas-filter").focus({preventScroll:true});
+ if($("#detail-view").hidden&&!groupScope)$("#canvas-filter").focus({preventScroll:true});
 });
 $("#show-all-nodes").onclick=()=>setSavedView(false);
 $("#view-groups").onclick=()=>setCanvasView(true);
@@ -860,7 +877,7 @@ $("#auto-arrange").onclick=async()=>{
          .map(({id,x,y})=>({op:"edit_state",id,changes:{x,y}}));
    if(operations.length)await saveLayout(operations);
    else toast("The canvas is already arranged.");
-   if(layout){centerCanvas(layout.bounds,layout.scale);applyCamera(true);}
+   if(layout&&!groupView?.summaries.some(group=>group.empty)){centerCanvas(layout.bounds,layout.scale);applyCamera(true);}
    else fit();
  }catch(error){
    toast(error.message);
@@ -918,14 +935,16 @@ function setCanvasView(groups){
  render();
  fit();
 }
-function showGroupMembers(groupId){
+function showGroupMembers(groupId, archiveRoot=flow.groupArchiveOwners?.[groupId]??null){
  if(!ready||busy||reports.active)return;
  if(!$("#detail-view").hidden){pendingGroupFocus=groupId;location.hash="";return;}
- if(!flow.analysisGroups?.some(group=>group.id===groupId)){applyCamera();return;}
+ if(!flow.analysisGroups?.some(group=>group.id===groupId)||
+    (flow.groupArchiveOwners?.[groupId]??null)!==archiveRoot){applyCamera();return;}
  cancelDrag();hidePopups();
  clearLatestRun(false);
  if(!groupScope)groupScope={id:groupId,originGroup:groupId,returnCamera:{...camera},returnSelection:selection};
  groupScope.id=groupId;
+ groupScope.archiveRoot=archiveRoot;
  groupScope.activeResult=null;
  selectingNodes=false;
  selection=new Set();connecting=null;
@@ -934,6 +953,27 @@ function showGroupMembers(groupId){
  fit();
  $("#back-to-canvas").focus({preventScroll:true});
 }
+function renderGroupNavigation(group){
+ const archived=!!groupScope.archiveRoot;
+ $("#group-view-title").textContent=group.title+(archived?" · Archived":"");
+ $("#back-to-canvas").textContent=archived?"← Back to archive":"← Back to canvas";
+ $("#archive-open-group").hidden=archived;
+ const groups=flow.analysisGroups??[];
+ const parent=groups.find(item=>item.id===group.parentId);
+ const children=groups.filter(item=>item.parentId===group.id);
+ const options=[parent,...children].filter(item=>item&&
+   (flow.groupArchiveOwners?.[item.id]??null)===groupScope.archiveRoot);
+ const navigation=$("#group-navigation");
+ navigation.hidden=!options.length;
+ navigation.innerHTML='<option value="">Browse groups</option>'+options.map(item=>
+   '<option value="'+esc(item.id)+'">'+esc(item===parent?"↑ "+item.title:item.title)+'</option>').join("");
+}
+$("#group-navigation").onchange=event=>{
+ if(event.target.value)showGroupMembers(event.target.value,groupScope.archiveRoot);
+};
+$("#archive-open-group").onclick=()=>{
+ if(groupScope&&!groupScope.archiveRoot)changeGroupArchive(groupScope.id,true).catch(error=>toast(error.message));
+};
 function restoreGroupCanvas(){
  camera=groupScope.returnCamera;
  selection=groupScope.returnSelection;
@@ -943,10 +983,11 @@ function restoreGroupCanvas(){
 $("#back-to-canvas").onclick=()=>{
  if(!groupScope)return;
  cancelDrag();hidePopups();
- const {originGroup}=groupScope;
+ const {originGroup,archiveRoot}=groupScope;
  restoreGroupCanvas();
  render();
  applyCamera();
+ if(archiveRoot){void detailController.openArchive();return;}
  const card=$("#nodes").querySelector('[data-analysis-group="'+CSS.escape(originGroup)+'"]');
  groupPreview.focusWithoutPreview(card||$("#fit"));
 };
@@ -955,6 +996,7 @@ function renderSelectButtons(){
  $("#highlight-latest-run").disabled=!ready||selectingNodes||!flow.runOrder?.length;
  individual.hidden=reports.active||(!showingSaved()&&groupsMode&&!latestFocus&&!!flow.analysisGroups?.length);
  for(const button of [individual,group]){
+   if(button===group)button.hidden=!!groupScope?.archiveRoot;
    button.textContent=selectingNodes?"Done":"Select nodes";
    button.setAttribute("aria-pressed",String(selectingNodes));
  }
@@ -1013,14 +1055,14 @@ $("#nodes").addEventListener("keydown",e=>{
    e.preventDefault();
    if(!ready||busy||drag||e.repeat)return;
    const node=groupView?.byId.get("group:"+group.dataset.analysisGroup);
-   if(!node)return;
+   if(!node||node.empty)return;
    const step=20;
    const dx=step*(Number(e.key==="ArrowRight")-Number(e.key==="ArrowLeft"));
    const dy=step*(Number(e.key==="ArrowDown")-Number(e.key==="ArrowUp"));
    saveLayout(SaigenAnalysisGroups.translate(groupView,[{id:node.id,dx,dy}])).catch(error=>toast(error.message));
    return;
  }
- if(reports.active||connecting||!["Enter"," "].includes(e.key))return;
+ if(reports.active||connecting||groupScope?.archiveRoot||!["Enter"," "].includes(e.key))return;
  const n=e.target.closest("[data-state]");if(!n)return;
  if(selectingNodes||(e.shiftKey&&e.key===" ")){e.preventDefault();selectNode(n.dataset.state,true);return;}
  if(groupScope)return;
@@ -1032,7 +1074,7 @@ $("#preview").onpointerleave=()=>{hideTimer=setTimeout(()=>$("#preview").hidden=
 $("#preview").onclick=e=>{const b=e.target.closest("[data-open]");if(b)openState(b.dataset.open);};
 let suppressClick=false;
 $("#viewport").addEventListener("pointerdown",e=>{
- if(e.button!==0||drag||busy||!ready||e.target.closest("[data-bookmark],[data-preview-group],#group-preview"))return;
+ if(e.button!==0||drag||busy||!ready||e.target.closest("[data-bookmark],[data-preview-group],.group-card-menu,#group-preview"))return;
  const card=e.target.closest("[data-state]");
  const group=e.target.closest("[data-analysis-group]");
  if(e.target.closest(".port")&&!reports.active&&!selectingNodes){e.preventDefault();startConnecting(card.dataset.state);return;}
@@ -1043,7 +1085,7 @@ $("#viewport").addEventListener("pointerdown",e=>{
  if(card&&e.shiftKey){hidePopups();return;}
  const id=group?"group:"+group.dataset.analysisGroup:card?.dataset.state;
  const node=id?canvasState(id):null;
- if(id&&!node)return;
+ if(id&&(!node||node.empty))return;
  hidePopups();e.preventDefault();$("#viewport").setPointerCapture(e.pointerId);
  const ids=group?[id]:id?(selection.has(id)?[...selection]:[id]):[];
  const originals=ids.map(id=>canvasState(id)).filter(Boolean).map(n=>({id:n.id,x:n.x,y:n.y}));
@@ -1159,6 +1201,14 @@ function updateAlignmentModifier(event) {
 }
 document.addEventListener("keyup", updateAlignmentModifier);
 $("#nodes").addEventListener("click",e=>{
+ const menu=e.target.closest(".group-card-menu");
+ if(menu){
+   const {groupOpen,groupArchive}=e.target.dataset;
+   if(groupOpen||groupArchive)menu.open=false;
+   if(groupOpen)showGroupMembers(groupOpen);
+   if(groupArchive)changeGroupArchive(groupArchive,true).catch(error=>toast(error.message));
+   return;
+ }
  const bookmark=e.target.closest("[data-bookmark]");
  if(bookmark){toggleBookmark(bookmark);return;}
  const trigger=e.target.closest("[data-preview-group]");
@@ -1176,7 +1226,7 @@ $("#nodes").addEventListener("click",e=>{
  }
  const n=e.target.closest("[data-state]");if(!n)return;
  if(groupScope){
-   if(selectingNodes||e.shiftKey)selectNode(n.dataset.state,true);
+   if(!groupScope.archiveRoot&&(selectingNodes||e.shiftKey))selectNode(n.dataset.state,true);
    else openState(n.dataset.state);
    return;
  }
