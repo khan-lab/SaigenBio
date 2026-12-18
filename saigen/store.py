@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 # Re-export record helpers for compatibility with existing integrations.
 from .records import (ID, TERMINAL, RecordError, Conflict, now, uid, entity,
                       text, names, coordinates, plan_removal_error, validate)
-from .analysis_groups import remove_missing_members, restore_groups
+from .analysis_groups import edit_group_archive, remove_missing_members, restore_groups
 from .bookmarks import remove_deleted
 from .overview_layout import edit_overview
 from .lineage import run_lineage
@@ -305,6 +305,8 @@ class Store:
         kind=op.get("op")
         if internal and kind == "restore_groups":
             return restore_groups(f, op)
+        if kind in {"archive_group", "restore_archived_group"}:
+            return edit_group_archive(f, op, actor, internal)
         if kind in {"archive_states", "restore_archived_states"}:
             from .state_archive import edit_archive
             return edit_archive(f, op, actor, internal)

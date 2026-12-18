@@ -52,6 +52,17 @@ const nested={...flow,analysisGroups:[
  flow.analysisGroups[1],
 ]};
 const nestedView=(scale,full=false)=>project(nested,{full,scale});
+const archivedNested={
+ ...nested,
+ states:states.filter(node=>!["a","b"].includes(node.id)),
+ actions:[],
+ groupArchiveOwners:{middle:"middle",inner:"middle"},
+};
+const archiveView=project(archivedNested,{scale:.35,full:false,archivedMembers:states.slice(1,3)});
+const emptyAncestor=archiveView.summaries.find(group=>group.groupId==="large");
+assert.equal(emptyAncestor.count,0,"an active parent stays visible when its only subgroup is archived");
+assert.equal(archiveView.byId.has("group:middle"),false);
+assert.deepEqual(translate(archiveView,[{id:emptyAncestor.id,dx:30,dy:30}]),[]);
 const low=nestedView(.35);
 assert.deepEqual(low.summaries.map(group=>group.groupId),["large","other"]);
 assert.deepEqual([low.summaries[0].count,low.summaries[0].running,low.summaries[0].failed],[2,1,1]);

@@ -260,7 +260,17 @@ globalThis.SaigenAnalysisGroups = (() => {
     const byId = new Map(flow.states.map(node => [node.id, node]));
     const {groups, endpoint} = hierarchy(flow.analysisGroups || [], byId, options);
     const states = endpoint.size ? flow.states.filter(node => !endpoint.has(node.id)) : flow.states;
-    const summaries = options.full ? [] : groups.filter(group => !group.parentId).map(group => groupAt(group,options.scale));
+    const visibleRoots = groups.filter(group => !group.parentId);
+    if (!options.full && options.archivedMembers?.length) {
+      const layoutNodes = new Map([...byId, ...options.archivedMembers.map(node => [node.id, node])]);
+      const visible = new Set(visibleRoots.map(group => group.id));
+      const layout = hierarchy(flow.analysisGroups || [], layoutNodes, {full:true});
+      for (const group of layout.groups) {
+        if (group.parentId || visible.has(group.id) || flow.groupArchiveOwners?.[group.id]) continue;
+        visibleRoots.push({...group, count:0, running:0, failed:0, empty:true});
+      }
+    }
+    const summaries = options.full ? [] : visibleRoots.map(group => groupAt(group,options.scale));
     for(const summary of summaries)byId.set(summary.id,summary);
     const placed = [...states,...summaries];
     const actions = [];
@@ -298,7 +308,8 @@ globalThis.SaigenAnalysisGroups = (() => {
       (preview ? ", figure from "+source.title : "");
     return '<button type="button" class="analysis-group-card'+(preview?' has-group-figure':'')+
       '" data-analysis-group="'+esc(group.groupId)+'" aria-label="'+esc(label)+
-      '" aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight" title="Click to show individual nodes. Drag or use Shift+arrow keys to move.">'+
+      (group.empty ? '" title="Open group">' :
+        '" aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight" title="Click to show individual nodes. Drag or use Shift+arrow keys to move.">')+
       '<span class="group-card-summary">'+
       '<span class="group-card-title">'+esc(group.title)+
       '</span><span class="group-card-meta">'+countLabel(group.count,"result")+

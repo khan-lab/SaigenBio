@@ -1,5 +1,53 @@
 """Persist an agreed Canvas organization alongside the analysis graph."""
-from .records import ID, Conflict, RecordError, text
+from .records import ID, Conflict, RecordError, now, text
+
+
+def group_archive_owners(groups, archived):
+    """Map groups hidden by an archive to their nearest explicitly archived ancestor."""
+    by_id = {group["id"]: group for group in groups}
+    owners = {}
+    for ident in by_id:
+        current = ident
+        while current is not None:
+            if current in archived:
+                owners[ident] = current
+                break
+            current = by_id[current].get("parentId")
+    return owners
+
+
+def group_archived_states(flow, owners=None):
+    groups = flow.get("analysisGroups", [])
+    if owners is None:
+        owners = group_archive_owners(groups, flow.get("groupArchives", {}))
+    return {sid: owners[group["id"]] for group in groups if group["id"] in owners
+            for sid in group["stateIds"]}
+
+
+def edit_group_archive(flow, operation, actor, internal=False):
+    ident = operation.get("groupId")
+    groups = {group["id"]: group for group in flow.get("analysisGroups", [])}
+    if not isinstance(ident, str) or ident not in groups:
+        raise RecordError("Unknown analysis group")
+    archive = flow.setdefault("groupArchives", {})
+    archiving = operation["op"] == "archive_group"
+    if (ident in archive) == archiving:
+        raise Conflict("The group's archive status has changed")
+    if archiving:
+        members = {sid for group in groups.values()
+                   if ident in _ancestors(groups, [group["id"]]) for sid in group["stateIds"]}
+        running = [state["title"] for state in flow["states"]
+                   if state["id"] in members and state["status"] == "running"]
+        if running:
+            raise RecordError("Cannot archive this group while running: " + ", ".join(running))
+        archive[ident] = (operation.get("previous") if internal else None) or {"at": now(), "actor": actor}
+        return {"op": "restore_archived_group", "groupId": ident, "expected": archive[ident]}
+    if internal and archive[ident] != operation["expected"]:
+        raise Conflict("The group has been archived again")
+    previous = archive.pop(ident)
+    if not archive:
+        flow.pop("groupArchives", None)
+    return {"op": "archive_group", "groupId": ident, "previous": previous}
 
 
 def show(store):
@@ -8,6 +56,8 @@ def show(store):
 
 def _organization(flow):
     result = {"revision": flow["revision"], "groups": flow.get("analysisGroups", [])}
+    if flow.get("groupArchives"):
+        result["archivedGroupIds"] = list(group_archive_owners(result["groups"], flow["groupArchives"]))
     if "groupGuidance" in flow:
         result["guidance"] = flow["groupGuidance"]
     return result
@@ -103,6 +153,7 @@ def restore_groups(flow, operation):
     if current != operation["expected"]:
         raise Conflict("The groups changed after this edit. Review the current organization before undoing.")
     restored = _normalize(flow, operation["groups"])
+    _require_archived_groups(flow, restored)
     flow["analysisGroups"] = restored
     return {"op": "restore_groups", "groups": current, "expected": restored}
 
@@ -118,8 +169,13 @@ def replace(store, groups, revision, actor, *, guidance=None, extend_only=False)
         raise Conflict("The project changed. Review the latest state and save again.")
     previous = flow.get("analysisGroups", [])
     normalized = _normalize(flow, groups)
+    _require_archived_groups(flow, normalized)
     if extend_only:
         normalized = _additions(previous, normalized)
+        owners = group_archive_owners(normalized, flow.get("groupArchives", {}))
+        old = {group["id"]: group for group in previous}
+        if any(group["id"] in owners and group != old.get(group["id"]) for group in normalized):
+            raise RecordError("An additions-only save cannot add to an archived branch")
     rule = flow.get("groupGuidance", "") if guidance is None else text(guidance, "group guidance", 4000).strip()
     if not normalized:
         rule = ""
@@ -141,6 +197,11 @@ def replace(store, groups, revision, actor, *, guidance=None, extend_only=False)
     return _organization(store.update("canvas.groups.updated", actor, change, revision))
 
 
+def _require_archived_groups(flow, groups):
+    if flow.get("groupArchives", {}).keys() - {group["id"] for group in groups}:
+        raise RecordError("Restore archived groups before removing them from the organization")
+
+
 def remove_missing_members(flow, removed_ids):
     """Retire references when existing graph operations remove their states."""
     groups = flow.get("analysisGroups")
@@ -151,5 +212,10 @@ def remove_missing_members(flow, removed_ids):
     by_id = {group["id"]: group for group in groups}
     retained = _ancestors(by_id, (group["id"] for group in groups if group["stateIds"]))
     flow["analysisGroups"] = [group for group in groups if group["id"] in retained]
+    archives = flow.get("groupArchives", {})
+    for ident in archives.keys() - retained:
+        del archives[ident]
+    if not archives:
+        flow.pop("groupArchives", None)
     if not retained:
         flow.pop("groupGuidance", None)
