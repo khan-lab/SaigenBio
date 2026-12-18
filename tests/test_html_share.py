@@ -113,3 +113,44 @@ class HtmlShareTests(unittest.TestCase):
         filename = self.root/"legacy.json"
         self.cli(filename)
         self.assertIn("events",json.loads(filename.read_text()))
+
+    def test_static_export_renders_links_and_embedded_outputs_without_scripts(self):
+        dest = self.root / "static.html"
+        scope = ["html", "--static", "--state", "a", "--state", "b", "--revision", self.revision]
+        self.assertTrue(self.cli(*scope, "--preview")["static"])
+        self.assertFalse(dest.exists())
+        self.cli(*scope, "--output", dest)
+        page = dest.read_text()
+        self.assertNotRegex(page, r"<script\b|<form\b|contenteditable")
+        self.assertIn('href="#state-a"', page)
+        self.assertIn('id="state-a"', page)
+        self.assertIn('marker-end="url(#arrow)"', page)
+        self.assertIn("&lt;/script&gt;Result", page)
+        self.assertIn("Outer / Inner", page)
+        self.assertIn("<td>Example</td>", page)
+        self.assertIn(base64.b64encode(self.figure).decode(), page)
+        self.assertNotIn("Opt-in note", page)
+        self.assertNotIn("Excluded title", page)
+        self.assertEqual(self.store.flow()["revision"], self.revision)
+
+    def test_static_subset_discloses_omitted_inputs_and_opted_in_material(self):
+        url = "https://example.org/study"
+        append(self.store, {"kind":"interpretation", "summary":"A cited interpretation", "states":["b"],
+                            "evidence":[{"type":"web", "id":url, "location":"Figure 2"}]}, self.revision)
+        script = self.root / "example.py"
+        script.write_text('print("<example>")')
+        record = self.store.capture(script, role="code")
+        def attach(flow):
+            flow["artifacts"][record["id"]] = record
+            node = next(n for n in flow["states"] if n["id"] == "b")
+            node["code"] = {"scriptArtifacts": [record["id"]]}
+            return {}, None
+        self.store.update("fixture", "Tester", attach)
+        dest = self.root / "subset.html"
+        self.cli("html", "--static", "--state", "b", "--include-notes", "--include-scripts", "--output", dest)
+        page = dest.read_text()
+        self.assertIn("1 input(s) outside this snapshot", page)
+        self.assertIn(f'href="{url}"', page)
+        self.assertIn('<details><summary>example.py</summary>', page)
+        self.assertIn("&lt;example&gt;", page)
+        self.assertNotIn('href="#state-a"', page)
